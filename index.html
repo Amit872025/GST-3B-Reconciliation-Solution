@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Client GST Studio — GSTR-3B & Recon Portal</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js v4 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS xlsx v0.20.3 -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            navy: { DEFAULT: '#16324F', dark: '#0F2338', light: '#2A4D69' },
+            teal: { DEFAULT: '#2B6E75', light: '#E6F2F3' },
+            plum: { DEFAULT: '#6E4E74', light: '#F3EDF4' },
+            sage: { DEFAULT: '#3E7A5D', light: '#E4F2EB' },
+            amber: { DEFAULT: '#B87D28', light: '#FBF2E1' },
+            crimson: { DEFAULT: '#A83E3E', light: '#FBEAEA' },
+            canvas: '#F4F6F9',
+            borderline: '#DCE5EF'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #F4F6F9; color: #1E293B; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .nav-btn.active {
+      background-color: #2A4D69;
+      color: #FFFFFF;
+      box-shadow: inset 3px 0 0 #5EEAD4;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #DCE5EF;
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 3px rgba(15, 35, 56, 0.05);
+    }
+    .chip.active { background-color: #16324F; color: #FFFFFF; border-color: #16324F; }
+    .drop-active { border-color: #2B6E75 !important; background-color: #E6F2F3 !important; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+    @media print {
+      #sidebar, #topbar, .no-print, #toast { display: none !important; }
+      #main-wrap { margin-left: 0 !important; }
+      body { background: #FFFFFF !important; }
+      .card { box-shadow: none !important; border: 1px solid #CBD5E1 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2 rounded-lg bg-navy px-4 py-3 text-xs font-semibold text-white shadow-xl"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-slate-900/50 lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <div class="flex min-h-screen">
+    <!-- FIXED LEFT SIDEBAR (12 SEPARATE TABS) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-navy text-slate-200 transition-transform duration-200 lg:translate-x-0">
+      <div class="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-teal font-extrabold text-white shadow">G</div>
+          <div>
+            <div class="text-sm font-bold leading-tight text-white">Multi-Client GST</div>
+            <div class="text-[10px] text-slate-300">Studio • Excel-to-3B Engine</div>
+          </div>
+        </div>
+        <button class="rounded p-1 text-slate-300 hover:bg-white/10 lg:hidden" onclick="toggleSidebar(false)">✕</button>
+      </div>
+
+      <nav class="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3 text-[13px]">
+        <div class="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Reports & Recon</div>
+        <button data-tab="dashboard" class="nav-btn active flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span>📊</span><span>Dashboard</span></button>
+        <button data-tab="gstr3b" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span>🧾</span><span>GSTR-3B Ready</span></button>
+        <button data-tab="recon" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span>🔍</span><span>Recon (2B vs Books)</span></button>
+        <button data-tab="outward" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span>📈</span><span>Outward vs GSTR-1</span></button>
+
+        <div class="px-2.5 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Separate Registers</div>
+        <button data-tab="sales" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>💰</span><span>Sales Register</span></span><span id="nav-cnt-sales" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+        <button data-tab="purchase" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>🛒</span><span>Purchase Register</span></span><span id="nav-cnt-purchase" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+        <button data-tab="dn" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>📄</span><span>Debit Notes</span></span><span id="nav-cnt-dn" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+        <button data-tab="cn" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>🗒️</span><span>Credit Notes</span></span><span id="nav-cnt-cn" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+        <button data-tab="gstr2b" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>🏛️</span><span>GSTR-2B Portal</span></span><span id="nav-cnt-2b" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+        <button data-tab="rcm" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>🔄</span><span>RCM Ledger</span></span><span id="nav-cnt-rcm" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+        <button data-tab="blocked" class="nav-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span class="flex items-center gap-2.5"><span>🚫</span><span>Blocked ITC & CSR</span></span><span id="nav-cnt-blocked" class="rounded bg-white/10 px-1.5 text-[10px] tabular-nums">0</span></button>
+
+        <div class="px-2.5 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Compliance</div>
+        <button data-tab="laws" class="nav-btn flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium hover:bg-white/10"><span>⚖️</span><span>GST Law & Checklist</span></button>
+      </nav>
+
+      <div class="border-t border-white/10 p-3.5 text-[11px] text-slate-300">
+        <div id="sb-client" class="truncate font-semibold text-white">Client</div>
+        <div id="sb-gstin" class="mt-0.5 tabular-nums">GSTIN: —</div>
+        <div id="sb-period" class="mt-0.5">Period: —</div>
+      </div>
+    </aside>
+
+    <!-- MAIN WRAPPER -->
+    <div id="main-wrap" class="flex min-w-0 flex-1 flex-col lg:ml-64">
+      <!-- STICKY TOP HEADER -->
+      <header id="topbar" class="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2.5 border-b border-borderline bg-white/95 px-4 py-2.5 backdrop-blur sm:px-5">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <button class="rounded-lg border border-borderline p-1.5 text-slate-600 hover:bg-slate-50 lg:hidden" onclick="toggleSidebar(true)">☰</button>
+          <select id="client-switcher" onchange="switchClient(this.value)" class="max-w-[230px] rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-navy focus:border-teal focus:outline-none sm:max-w-[290px]"></select>
+          <span id="hdr-gstin" class="rounded bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 tabular-nums">—</span>
+          <span id="hdr-state" class="hidden rounded bg-teal-light px-2 py-1 text-[11px] font-semibold text-teal sm:inline-block">—</span>
+          <span id="hdr-period" class="rounded bg-navy/10 px-2 py-1 text-[11px] font-semibold text-navy">—</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="openNewClientModal()" class="rounded-lg border border-teal bg-teal-light px-2.5 py-1.5 text-xs font-bold text-teal hover:bg-teal hover:text-white transition">+ New Client</button>
+          <button onclick="openClientSetupModal()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy hover:bg-slate-50">⚙️ Setup</button>
+          <button onclick="exportFullWorkbook()" class="rounded-lg bg-sage px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95">⬇️ Export .xlsx</button>
+          <div class="flex items-center gap-1 rounded-lg bg-crimson px-2.5 py-1.5 text-white shadow-sm">
+            <span class="text-[10px] font-medium opacity-90">PMT-06:</span>
+            <span id="top-cash-badge" class="text-xs font-bold tabular-nums">₹0.00</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN BODY -->
+      <main class="flex-1 p-4 sm:p-5">
+
+        <!-- 1. DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel space-y-5">
+          <div class="card flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-navy to-navy-light p-4 text-white">
+            <div>
+              <div id="dash-client-name" class="text-base font-bold">RUDRAVEERYA DEVELOPERS LIMITED</div>
+              <div id="dash-client-meta" class="mt-0.5 text-xs text-slate-200">GSTIN: 07AAHCR8667A1Z7 (Delhi) • FY 2026-27 • Nov'26 • Monthly</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openClientSetupModal()" class="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/25">Edit Client Details</button>
+              <button onclick="switchTab('gstr2b')" class="rounded-lg bg-teal px-3 py-1.5 text-xs font-bold text-white hover:opacity-90">Upload GSTR-2B</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="card border-l-4 border-l-navy p-4"><div class="text-[11px] font-semibold uppercase text-slate-500">Outward Tax — 3.1(a)</div><div id="kpi-outward" class="mt-1 text-2xl font-bold text-navy tabular-nums">₹0.00</div><div id="kpi-outward-sub" class="mt-1 text-xs text-slate-500">—</div></div>
+            <div class="card border-l-4 border-l-sage p-4"><div class="text-[11px] font-semibold uppercase text-slate-500">Net Eligible ITC — 4(C)</div><div id="kpi-itc" class="mt-1 text-2xl font-bold text-sage tabular-nums">₹0.00</div><div id="kpi-itc-sub" class="mt-1 text-xs text-slate-500">—</div></div>
+            <div class="card border-l-4 border-l-crimson p-4"><div class="text-[11px] font-semibold uppercase text-slate-500">Total PMT-06 Cash Challan</div><div id="kpi-cash" class="mt-1 text-2xl font-bold text-crimson tabular-nums">₹0.00</div><div id="kpi-cash-sub" class="mt-1 text-xs text-slate-500">—</div></div>
+            <div class="card border-l-4 border-l-plum p-4"><div class="text-[11px] font-semibold uppercase text-slate-500">Total RCM Tax — 3.1(d)</div><div id="kpi-rcm" class="mt-1 text-2xl font-bold text-plum tabular-nums">₹0.00</div><div id="kpi-rcm-sub" class="mt-1 text-xs text-slate-500">—</div></div>
+            <div class="card border-l-4 border-l-amber p-4"><div class="text-[11px] font-semibold uppercase text-slate-500">Blocked ITC & CSR — 4(B)(1)</div><div id="kpi-blk" class="mt-1 text-2xl font-bold text-amber tabular-nums">₹0.00</div><div id="kpi-blk-sub" class="mt-1 text-xs text-slate-500">—</div></div>
+            <div class="card border-l-4 border-l-teal p-4"><div class="text-[11px] font-semibold uppercase text-slate-500">Net Trading Spread</div><div id="kpi-spread" class="mt-1 text-2xl font-bold text-teal tabular-nums">₹0.00</div><div id="kpi-spread-sub" class="mt-1 text-xs text-slate-500">—</div></div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+            <div class="card p-4 xl:col-span-5 space-y-3">
+              <div class="text-sm font-bold text-navy">Simulation Controls</div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-700">ITC Claim Mode</label>
+                <select id="claim-mode" onchange="onControlChange()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium focus:border-navy focus:outline-none">
+                  <option value="A">Mode A: Full GSTR-2B + RCM (Strict Portal)</option>
+                  <option value="B">Mode B: Matched Books+2B Only (Hold Prior/Unbooked)</option>
+                  <option value="C">Mode C: Full PR Books (Warning: Rule 88D Risk)</option>
+                  <option value="D">Mode D: Strict Exact Match (Hold GSTIN Mismatch)</option>
+                </select>
+              </div>
+              <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+                <input id="toggle-rent-rcm" type="checkbox" checked onchange="onControlChange()" class="h-4 w-4 accent-plum" />
+                <span>Allow Rent RCM ITC in Table 4(A)(3)</span>
+              </label>
+              <div>
+                <div class="mb-1 text-xs font-semibold text-slate-700">Opening Credit Ledger (₹)</div>
+                <div class="grid grid-cols-4 gap-2 text-[11px]">
+                  <div><label class="text-slate-500">IGST</label><input id="dash-open-ig" type="number" step="0.01" min="0" oninput="onOpeningChange()" class="w-full rounded border border-slate-300 px-2 py-1 text-xs tabular-nums" /></div>
+                  <div><label class="text-slate-500">CGST</label><input id="dash-open-cg" type="number" step="0.01" min="0" oninput="onOpeningChange()" class="w-full rounded border border-slate-300 px-2 py-1 text-xs tabular-nums" /></div>
+                  <div><label class="text-slate-500">SGST</label><input id="dash-open-sg" type="number" step="0.01" min="0" oninput="onOpeningChange()" class="w-full rounded border border-slate-300 px-2 py-1 text-xs tabular-nums" /></div>
+                  <div><label class="text-slate-500">Cess</label><input id="dash-open-cs" type="number" step="0.01" min="0" oninput="onOpeningChange()" class="w-full rounded border border-slate-300 px-2 py-1 text-xs tabular-nums" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card overflow-hidden xl:col-span-7">
+              <div class="flex items-center justify-between bg-navy px-4 py-2.5 text-white">
+                <span class="text-sm font-bold">Ready-to-Pay PMT-06 Challan Slip</span>
+                <span class="rounded bg-white/15 px-2 py-0.5 text-[10px] font-semibold">Rule 88A + Sec 170</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                    <tr><th class="px-4 py-2">Head</th><th class="px-4 py-2 text-right">Output Cash</th><th class="px-4 py-2 text-right">RCM Cash (3.1d)</th><th class="px-4 py-2 text-right">Exact Cash (₹)</th><th class="px-4 py-2 text-right">Sec 170 (₹)</th></tr>
+                  </thead>
+                  <tbody id="challan-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card p-4">
+            <h2 class="text-sm font-bold text-navy">9 Automated Return Health Checks</h2>
+            <div id="health-badges" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <div class="card p-4"><h3 class="mb-2 text-sm font-bold text-navy">State-Wise Net Sales vs Net Purchases (₹)</h3><div class="relative h-64"><canvas id="chart-state"></canvas></div></div>
+            <div class="card p-4"><h3 class="mb-2 text-sm font-bold text-navy">ITC Recon Exception Buckets (Tax ₹)</h3><div class="relative h-64"><canvas id="chart-recon"></canvas></div></div>
+            <div class="card p-4"><h3 class="mb-2 text-sm font-bold text-navy">5-Scenario PMT-06 Cash Payable (₹)</h3><div class="relative h-64"><canvas id="chart-scenarios"></canvas></div></div>
+            <div class="card p-4"><h3 class="mb-2 text-sm font-bold text-navy">RCM Tax Breakdown by Category (₹)</h3><div class="relative h-64"><canvas id="chart-rcm"></canvas></div></div>
+          </div>
+        </section>
+
+        <!-- 2. GSTR-3B READY -->
+        <section id="tab-gstr3b" class="tab-panel hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 class="text-lg font-bold text-navy">FORM GSTR-3B Ready Statement</h2><p class="text-xs text-slate-500">Generalized Rule 88A / Sec 49A / 49B set-off across IGST, CGST, SGST & Cess.</p></div>
+            <button onclick="window.print()" class="no-print rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-slate-50">🖨️ Print GSTR-3B & Challan</button>
+          </div>
+          <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b border-borderline">Table 3.1 — Outward Supplies & Reverse Charge Liability</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">Nature of Supplies</th><th class="px-4 py-2 text-right">Taxable</th><th class="px-4 py-2 text-right">IGST</th><th class="px-4 py-2 text-right">CGST</th><th class="px-4 py-2 text-right">SGST</th><th class="px-4 py-2 text-right">Cess</th><th class="px-4 py-2">Law</th></tr></thead><tbody id="g3b-t31" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+          <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b border-borderline">Table 4 — Eligible ITC, Reversals & Net ITC Available</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">Details</th><th class="px-4 py-2 text-right">IGST</th><th class="px-4 py-2 text-right">CGST</th><th class="px-4 py-2 text-right">SGST</th><th class="px-4 py-2 text-right">Cess</th><th class="px-4 py-2 text-right">Total</th><th class="px-4 py-2">Law</th></tr></thead><tbody id="g3b-t4" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+          <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b border-borderline">Table 6.1 — Generalized Rule 88A Set-Off Waterfall</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">Step / Description</th><th class="px-4 py-2 text-right">IGST</th><th class="px-4 py-2 text-right">CGST</th><th class="px-4 py-2 text-right">SGST</th><th class="px-4 py-2 text-right">Cess</th><th class="px-4 py-2 text-right">Total</th></tr></thead><tbody id="g3b-t61" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+          <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b border-borderline">5-Scenario Cash Comparison Table</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">Scenario</th><th class="px-4 py-2 text-right">Net ITC 4(C)</th><th class="px-4 py-2 text-right">IGST Cash</th><th class="px-4 py-2 text-right">CGST Cash</th><th class="px-4 py-2 text-right">SGST Cash</th><th class="px-4 py-2 text-right">Cess Cash</th><th class="px-4 py-2 text-right">Total Cash</th></tr></thead><tbody id="g3b-scenarios" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+        </section>
+
+        <!-- 3. RECON (2B vs BOOKS) -->
+        <section id="tab-recon" class="tab-panel hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 class="text-lg font-bold text-navy">4-Level Reconciliation (GSTR-2B vs Books)</h2><p class="text-xs text-slate-500">Normalized invoice keys, sister-state GSTIN mismatch detector, CDNR vs PR DN, and RCM vs 2B RCM.</p></div>
+            <button onclick="exportReconCSV()" class="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">⬇️ Export Recon CSV</button>
+          </div>
+          <div id="recon-control" class="grid grid-cols-1 gap-3 md:grid-cols-4"></div>
+          <div class="card p-4 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="recon-search" placeholder="Search vendor, invoice, GSTIN, status..." oninput="renderRecon()" class="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+              <div id="recon-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-y bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Part</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Party & Inv</th><th class="px-3 py-2">PR / 2B GSTIN</th><th class="px-3 py-2 text-right">Taxable</th><th class="px-3 py-2 text-right">Tax</th><th class="px-3 py-2">Note</th></tr></thead><tbody id="recon-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div>
+          </div>
+          <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b">Part 3C: GSTR-2B CDNR vs Purchase Return DN</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Party & Note #</th><th class="px-3 py-2 text-right">2B Tax</th><th class="px-3 py-2 text-right">PR DN Tax</th><th class="px-3 py-2">Status</th></tr></thead><tbody id="recon-cdnr-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+            <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-plum border-b">Part 3D: Tally RCM vs GSTR-2B RCM</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Party</th><th class="px-3 py-2 text-right">Taxable</th><th class="px-3 py-2 text-right">Tax</th><th class="px-3 py-2">Match Status</th></tr></thead><tbody id="recon-rcm-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+          </div>
+        </section>
+
+        <!-- 4. OUTWARD VS GSTR-1 -->
+        <section id="tab-outward" class="tab-panel hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 class="text-lg font-bold text-navy">Outward Supplies vs GSTR-1 & State Spread</h2><p class="text-xs text-slate-500">Editable GSTR-1 filed figures compared live against Books (Sales + Outward DN − Outward CN).</p></div>
+            <button onclick="syncGstr1FromBooks()" class="rounded-lg bg-teal px-3 py-1.5 text-xs font-bold text-white">🔄 Auto-Fill GSTR-1 from Books</button>
+          </div>
+          <div class="card p-4">
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 text-xs">
+              <div><label class="text-[10px] font-semibold text-slate-500">4A Taxable</label><input id="g1-4a-tx" type="number" step="0.01" oninput="saveG1Inputs()" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 tabular-nums" /></div>
+              <div><label class="text-[10px] font-semibold text-slate-500">4A IGST</label><input id="g1-4a-ig" type="number" step="0.01" oninput="saveG1Inputs()" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 tabular-nums" /></div>
+              <div><label class="text-[10px] font-semibold text-slate-500">5/7 B2C Tax</label><input id="g1-b2c-tax" type="number" step="0.01" oninput="saveG1Inputs()" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 tabular-nums" /></div>
+              <div><label class="text-[10px] font-semibold text-slate-500">9B Net Taxable</label><input id="g1-9b-tx" type="number" step="0.01" oninput="saveG1Inputs()" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 tabular-nums" /></div>
+              <div><label class="text-[10px] font-semibold text-slate-500">9B Net IGST</label><input id="g1-9b-ig" type="number" step="0.01" oninput="saveG1Inputs()" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 tabular-nums" /></div>
+              <div><label class="text-[10px] font-semibold text-slate-500">Table 13 Docs</label><input id="g1-t13" type="number" oninput="saveG1Inputs()" class="mt-1 w-full rounded border border-slate-300 px-2 py-1 tabular-nums" /></div>
+            </div>
+          </div>
+          <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">Comparison Line</th><th class="px-4 py-2 text-right">Books Taxable</th><th class="px-4 py-2 text-right">Books Tax</th><th class="px-4 py-2 text-right">GSTR-1 Tax</th><th class="px-4 py-2 text-right">Rule 88C Diff</th><th class="px-4 py-2">Status</th></tr></thead><tbody id="outward-cmp-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+          <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b">Dynamic State-Wise Net Sales vs Net Purchases & Spread</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">State</th><th class="px-4 py-2 text-right">Net Sales</th><th class="px-4 py-2 text-right">Net Purchases</th><th class="px-4 py-2 text-right">Spread</th><th class="px-4 py-2 text-right">Margin %</th></tr></thead><tbody id="state-tbody" class="divide-y divide-slate-100 tabular-nums"></tbody></table></div></div>
+        </section>
+
+        <!-- 5. SALES REGISTER -->
+        <section id="tab-sales" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 6. PURCHASE REGISTER -->
+        <section id="tab-purchase" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 7. DEBIT NOTES -->
+        <section id="tab-dn" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 8. CREDIT NOTES -->
+        <section id="tab-cn" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 9. GSTR-2B PORTAL -->
+        <section id="tab-gstr2b" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 10. RCM LEDGER -->
+        <section id="tab-rcm" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 11. BLOCKED ITC & CSR -->
+        <section id="tab-blocked" class="tab-panel hidden space-y-4"></section>
+
+        <!-- 12. GST LAW & CHECKLIST -->
+        <section id="tab-laws" class="tab-panel hidden space-y-5">
+          <div><h2 class="text-lg font-bold text-navy">GST Law Library (20 Core Provisions) & 12-Point Checklist</h2><p class="text-xs text-slate-500">Sources: cbic-gst.gov.in, taxinformation.cbic.gov.in, indiacode.nic.in, gst.gov.in</p></div>
+          <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2.5 text-sm font-bold text-navy border-b">12-Point Live Pre-Filing Checklist</div><div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-4 py-2">#</th><th class="px-4 py-2">Check</th><th class="px-4 py-2">Live Detail</th><th class="px-4 py-2">Status</th></tr></thead><tbody id="checklist-tbody" class="divide-y divide-slate-100"></tbody></table></div></div>
+          <div class="card p-4 space-y-3">
+            <input id="law-search" oninput="renderLaws()" placeholder="Search section, rule, keyword (e.g. CSR, 17(5), 88A, RCM)..." class="w-full max-w-md rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+            <div class="overflow-x-auto"><table class="w-full text-xs"><thead class="border-y bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Section / Rule</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Summary</th><th class="px-3 py-2">Return Map</th><th class="px-3 py-2">Source</th></tr></thead><tbody id="law-tbody" class="divide-y divide-slate-100"></tbody></table></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- CLIENT SETUP / NEW CLIENT MODAL -->
+  <div id="modal-client" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="card max-h-[90vh] w-full max-w-2xl overflow-y-auto p-5">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 id="mc-title" class="text-base font-bold text-navy">Client Profile Setup</h3>
+        <button onclick="closeModal('modal-client')" class="rounded p-1 text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <div class="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+        <div class="sm:col-span-2"><label class="font-semibold text-slate-600">Legal Name *</label><input id="mc-legal" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" /></div>
+        <div><label class="font-semibold text-slate-600">Trade Name</label><input id="mc-trade" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" /></div>
+        <div><label class="font-semibold text-slate-600">GSTIN (15 chars) *</label><input id="mc-gstin" maxlength="15" oninput="this.value=this.value.toUpperCase()" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 tabular-nums" /></div>
+        <div><label class="font-semibold text-slate-600">Financial Year</label><input id="mc-fy" placeholder="2026-27" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" /></div>
+        <div><label class="font-semibold text-slate-600">Tax Period</label><input id="mc-period" placeholder="Nov'26" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" /></div>
+        <div><label class="font-semibold text-slate-600">Filing Frequency</label><select id="mc-freq" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5"><option>Monthly</option><option>QRMP</option></select></div>
+        <div><label class="font-semibold text-slate-600">GSTR-1 ARN & Date</label><input id="mc-arn" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" /></div>
+        <div class="sm:col-span-2"><label class="font-semibold text-slate-600">Auto-Block Keywords (comma-separated, e.g. MSBE, CSR, BROKER)</label><input id="mc-kw" class="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" /></div>
+        <div class="sm:col-span-2 border-t pt-2"><div class="mb-1.5 font-semibold text-navy">Opening Electronic Credit Ledger (₹)</div><div class="grid grid-cols-4 gap-2"><input id="mc-oig" type="number" step="0.01" placeholder="IGST" class="rounded border px-2 py-1" /><input id="mc-ocg" type="number" step="0.01" placeholder="CGST" class="rounded border px-2 py-1" /><input id="mc-osg" type="number" step="0.01" placeholder="SGST" class="rounded border px-2 py-1" /><input id="mc-ocs" type="number" step="0.01" placeholder="Cess" class="rounded border px-2 py-1" /></div></div>
+      </div>
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="cloneActiveClient()" class="rounded border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-navy hover:bg-slate-50">Clone</button>
+          <button onclick="deleteActiveClient()" class="rounded border border-crimson/40 px-2.5 py-1.5 text-xs font-semibold text-crimson hover:bg-crimson-light">Delete</button>
+          <button onclick="exportAllClientsJSON()" class="rounded border border-teal px-2.5 py-1.5 text-xs font-semibold text-teal hover:bg-teal-light">Backup JSON</button>
+          <label class="cursor-pointer rounded border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Restore JSON<input type="file" accept=".json" class="hidden" onchange="importAllClientsJSON(this.files[0]); this.value='';" /></label>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="closeModal('modal-client')" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">Cancel</button>
+          <button onclick="saveClientModal()" class="rounded-lg bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-light">Save Client</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART COLUMN MAPPER MODAL -->
+  <div id="modal-mapper" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="card max-h-[90vh] w-full max-w-4xl overflow-y-auto p-5">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 id="mm-title" class="text-base font-bold text-navy">Preview & Column Mapper</h3>
+          <p id="mm-sub" class="text-xs text-slate-500">Verify detected columns before importing.</p>
+        </div>
+        <button onclick="closeModal('modal-mapper')" class="rounded p-1 text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <div id="mm-controls" class="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-5"></div>
+      <div id="mm-preview" class="mt-4 overflow-x-auto rounded border border-borderline text-xs"></div>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <div class="flex items-center gap-3 text-xs font-semibold">
+          <label class="flex items-center gap-1"><input type="radio" name="mm-mode" value="replace" checked /> Replace existing rows</label>
+          <label class="flex items-center gap-1"><input type="radio" name="mm-mode" value="append" /> Append to existing</label>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="closeModal('modal-mapper')" class="rounded-lg border px-3 py-1.5 text-xs font-semibold">Cancel</button>
+          <button onclick="confirmMappedImport()" class="rounded-lg bg-sage px-4 py-1.5 text-xs font-bold text-white">Import & Recalculate</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SELF-INVOICE PRINTABLE MODAL -->
+  <div id="modal-selfinv" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="card w-full max-w-xl p-6">
+      <div id="selfinv-content" class="text-xs space-y-3"></div>
+      <div class="no-print mt-4 flex justify-end gap-2 border-t pt-3">
+        <button onclick="closeModal('modal-selfinv')" class="rounded border px-3 py-1.5 text-xs font-semibold">Close</button>
+        <button onclick="window.print()" class="rounded bg-navy px-4 py-1.5 text-xs font-bold text-white">🖨️ Print Self-Invoice</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & UTILITIES
+    // =========================================================================
+    const STORE_KEY = 'mc_gst_studio_v1';
+    const STATE_CODES = {
+      '01':'J&K','02':'HP','03':'PB','04':'CH','05':'UK','06':'HR','07':'DL','08':'RJ','09':'UP','10':'BR',
+      '11':'SK','12':'AR','13':'NL','14':'MN','15':'MZ','16':'TR','17':'ML','18':'AS','19':'WB','20':'JH',
+      '21':'OD','22':'CG','23':'MP','24':'GJ','27':'MH','29':'KA','30':'GA','32':'KL','33':'TN','36':'TS','37':'AP'
+    };
+    const GST_LAWS = [
+      { ref:'CGST Sec 7', cat:'Levy', sum:'Scope of supply for consideration in course/furtherance of business.', map:'3.1(a)', src:'cbic-gst.gov.in' },
+      { ref:'CGST Sec 9(1) / IGST Sec 5(1)', cat:'Levy', sum:'Levy of CGST+SGST (intra-state) and IGST (inter-state).', map:'3.1(a)', src:'indiacode.nic.in' },
+      { ref:'CGST Sec 9(3) / IGST Sec 5(3)', cat:'RCM', sum:'Reverse Charge on notified supplies: Rent, GTA, Legal, Security, Director fees.', map:'3.1(d), 4(A)(3)', src:'taxinformation.cbic.gov.in' },
+      { ref:'CGST Sec 15', cat:'Levy', sum:'Transaction value includes incidental freight, packing & ancillary charges.', map:'3.1(a)', src:'indiacode.nic.in' },
+      { ref:'CGST Sec 16(1)–(2)(aa)', cat:'ITC', sum:'ITC conditions: invoice, receipt, reflection in GSTR-2B, tax paid.', map:'4(A)(5)', src:'cbic-gst.gov.in' },
+      { ref:'CGST Sec 16(4)', cat:'ITC', sum:'Time limit to avail ITC: 30th November following end of FY.', map:'4(A)(5)', src:'indiacode.nic.in' },
+      { ref:'CGST Sec 17(2)–(3)', cat:'Blocked', sum:'Apportionment for exempt supplies (incl. 1% of securities sale value).', map:'4(B)(1)', src:'cbic-gst.gov.in' },
+      { ref:'CGST Sec 17(5)(a)–(d)', cat:'Blocked', sum:'Blocked ITC on motor vehicles, food, club, works contract on own account.', map:'4(B)(1)', src:'indiacode.nic.in' },
+      { ref:'CGST Sec 17(5)(fa)', cat:'Blocked', sum:'Blocked ITC on goods/services used for CSR obligations u/s 135 Companies Act.', map:'4(B)(1)', src:'taxinformation.cbic.gov.in' },
+      { ref:'CGST Sec 25', cat:'Levy', sum:'Registration & distinct-person GSTINs across states.', map:'GSTIN Check', src:'cbic-gst.gov.in' },
+      { ref:'CGST Sec 31(3)(f)–(g)', cat:'RCM', sum:'Mandatory Self-Invoice & Payment Voucher for unregistered RCM supplies.', map:'RCM Ledger', src:'cbic-gst.gov.in' },
+      { ref:'CGST Sec 34', cat:'Returns', sum:'Credit Notes & Debit Notes issuance and adjustment.', map:'9B / CDNR', src:'indiacode.nic.in' },
+      { ref:'CGST Sec 37–39', cat:'Returns', sum:'GSTR-1 (outward), GSTR-2B (ITC statement), GSTR-3B (monthly summary).', map:'All Tabs', src:'gst.gov.in' },
+      { ref:'CGST Sec 49, 49A, 49B', cat:'Set-Off', sum:'Electronic Credit/Cash Ledger; RCM paid only in cash (Sec 49(4)).', map:'Table 6.1', src:'cbic-gst.gov.in' },
+      { ref:'CGST Sec 50', cat:'Set-Off', sum:'Interest @18% p.a. on delayed net cash tax payment.', map:'PMT-06', src:'indiacode.nic.in' },
+      { ref:'CGST Sec 170', cat:'Levy', sum:'Rounding off of tax, interest, penalty to nearest rupee.', map:'Challan', src:'indiacode.nic.in' },
+      { ref:'CGST Rule 36(4)', cat:'ITC', sum:'ITC restricted strictly to invoices reflected in GSTR-2B.', map:'Recon', src:'cbic-gst.gov.in' },
+      { ref:'CGST Rule 37 & 37A', cat:'Blocked', sum:'180-day non-payment & supplier 3B non-filing ITC reversals.', map:'4(B)(2)', src:'taxinformation.cbic.gov.in' },
+      { ref:'CGST Rule 42 & 43', cat:'Blocked', sum:'Common credit reversal for inputs/services & capital goods.', map:'4(B)(1)', src:'cbic-gst.gov.in' },
+      { ref:'CGST Rule 88A, 88C, 88D', cat:'Set-Off', sum:'ITC set-off order (IGST first, no C↔S), DRC-01B & DRC-01C intimations.', map:'Table 6.1', src:'gst.gov.in' }
+    ];
+
+    const r2 = n => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+    const num = v => { if (v === null || v === undefined || v === '') return 0; const n = parseFloat(String(v).replace(/[₹,\s]/g,'').replace(/\((.*)\)/,'-$1')); return isNaN(n) ? 0 : n; };
+    const fmt = n => '₹' + r2(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtInt = n => Math.round(n || 0).toLocaleString('en-IN');
+    const normKey = s => String(s || '').toUpperCase().replace(/[\/\\\-\.\s]+/g, '');
+    const stateOf = g => STATE_CODES[String(g || '').trim().slice(0,2)] || 'OTHER';
+    const isValidGstin = g => /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(g || '').trim().toUpperCase());
+
+    // =========================================================================
+    // DEMO CLIENT #1 (EXACT VERIFIED NOV'26 TOTALS) + BLANK FACTORY
+    // =========================================================================
+    function createDemoClient() {
+      return {
+        id: 'rdl-nov26',
+        legalName: 'RUDRAVEERYA DEVELOPERS LIMITED',
+        tradeName: 'Rudraveerya Developers Ltd',
+        gstin: '07AAHCR8667A1Z7',
+        fy: '2026-27',
+        period: "Nov'26",
+        freq: 'Monthly',
+        gstr1Arn: 'AA071126486091A (11/12/2026)',
+        gstr2bDate: '14/12/2026',
+        autoBlockKeywords: 'MSBE',
+        opening: { ig: 0, cg: 0, sg: 0, cs: 0 },
+        manual4b2: { ig: 0, cg: 0, sg: 0, cs: 0 },
+        claimMode: 'A',
+        allowRentRcm: true,
+        gstr1: { t4aTx: 26947503.42, t4aIg: 4850550.71, b2cTax: 0, t9bTx: 23295.82, t9bIg: 4193.24, t13: 73 },
+        sales: [
+          { d:'2026-11-30', p:'Brij Gopal Construction (UP) — 35 Bills Summary', inv:'UP-SUM-35', g:'09AADCB7702J1ZM', st:'UP', base:11193456.77, fr:0, tx:11193456.77, ig:2014822.26, cg:0, sg:0, cs:0 },
+          { d:'2026-11-30', p:'Brij Gopal Construction (Odisha) — 14 Bills Summary', inv:'OD-SUM-14', g:'21AADCB7702J1Z0', st:'OD', base:9326670.75, fr:116863.95, tx:9443534.70, ig:1699836.29, cg:0, sg:0, cs:0 },
+          { d:'2026-11-30', p:'Brij Gopal Construction (HR) — 11 Bills Summary', inv:'HR-SUM-11', g:'06AADCB7702J1ZS', st:'HR', base:4561225.64, fr:12600.00, tx:4573825.64, ig:823288.64, cg:0, sg:0, cs:0 },
+          { d:'2026-11-30', p:'Brij Gopal Construction (UK) — 4 Bills Summary', inv:'UK-SUM-04', g:'05AADCB7702J1ZU', st:'UK', base:1133991.82, fr:0, tx:1133991.82, ig:204118.52, cg:0, sg:0, cs:0 },
+          { d:'2026-11-30', p:'Brij Gopal Construction (RJ) — 3 Bills Summary', inv:'RJ-SUM-03', g:'08AADCB7702J1ZO', st:'RJ', base:569094.49, fr:33600.00, tx:602694.49, ig:108485.00, cg:0, sg:0, cs:0 }
+        ],
+        purchase: [
+          { d:'2026-11-30', p:'Matched UP Vendors (Summary)', inv:'MATCH-UP', g:'09MATCHED0000Z1', st:'UP', base:10392885.01, fr:0, tx:10392885.01, ig:1870719.30, cg:0, sg:0, cs:0 },
+          { d:'2026-11-30', p:'Matched Odisha Vendors (Summary)', inv:'MATCH-OD', g:'21MATCHED0000Z1', st:'OD', base:9171382.63, fr:0, tx:9171382.63, ig:1650848.87, cg:0, sg:0, cs:0 },
+          { d:'2026-11-30', p:'Matched HR Vendors (Summary)', inv:'MATCH-HR', g:'06MATCHED0000Z1', st:'HR', base:2827204.42, fr:0, tx:2827204.42, ig:395676.33, cg:56610.23, sg:56610.23, cs:0 },
+          { d:'2026-11-30', p:'Matched UK Vendors (Summary)', inv:'MATCH-UK', g:'05MATCHED0000Z1', st:'UK', base:888562.21, fr:0, tx:888562.21, ig:94557.99, cg:32691.60, sg:32691.60, cs:0 },
+          { d:'2026-11-30', p:'Matched RJ Vendors (Summary)', inv:'MATCH-RJ', g:'08MATCHED0000Z1', st:'RJ', base:573994.75, fr:0, tx:573994.75, ig:37918.77, cg:32700.14, sg:32700.14, cs:0 },
+          { d:'2026-11-30', p:'Matched WB Vendors (Summary)', inv:'MATCH-WB', g:'19MATCHED0000Z1', st:'WB', base:26136.80, fr:0, tx:26136.80, ig:4704.62, cg:0, sg:0, cs:0 },
+          { d:'2026-11-19', p:'Berger Paints India Ltd HR', inv:'497-710-26IVBR', g:'06AABCB0976E1ZZ', st:'HR', base:1058750.00, fr:0, tx:1058750.00, ig:190575.00, cg:0, sg:0, cs:0 },
+          { d:'2026-11-04', p:"Life's Safety Solutions", inv:'439/2026-27', g:'07ANVPK4326R1Z3', st:'UK', base:466500.00, fr:0, tx:466500.00, ig:0, cg:41985.00, sg:41985.00, cs:0 },
+          { d:'2026-11-05', p:'Maruti Trading Company', inv:'393', g:'07CDFPS5556M1ZU', st:'UP', base:210500.00, fr:0, tx:210500.00, ig:0, cg:18945.00, sg:18945.00, cs:0 },
+          { d:'2026-11-05', p:'Maruti Trading Company', inv:'394', g:'07CDFPS5556M1ZU', st:'UP', base:27000.00, fr:0, tx:27000.00, ig:0, cg:2430.00, sg:2430.00, cs:0 },
+          { d:'2026-11-05', p:'Maruti Trading Company', inv:'395', g:'07CDFPS5556M1ZU', st:'UP', base:32750.00, fr:0, tx:32750.00, ig:0, cg:2947.50, sg:2947.50, cs:0 },
+          { d:'2026-11-19', p:'Umesh Earthmovers', inv:'1504', g:'19AAAFU7932P1ZF', st:'OD', base:17460.00, fr:0, tx:17460.00, ig:3142.80, cg:0, sg:0, cs:0 }
+        ],
+        dn: [
+          { d:'2026-11-01', p:'Brij Gopal Construction Co. Pvt. Ltd. (HR)', inv:'RDL/DN/26-27/003', g:'06AADCB7702J1ZS', st:'HR', cat:'Outward DN', tx:53917.50, ig:9705.15, cg:0, sg:0, cs:0 },
+          { d:'2026-11-21', p:'Aces India', inv:'21/26-27', g:'21DSFPP3880M1ZC', st:'OD', cat:'Purchase Return DN', tx:4428.50, ig:797.13, cg:0, sg:0, cs:0 },
+          { d:'2026-11-23', p:'Umesh Earthmovers', inv:'97', g:'19AAAFU7932P1ZF', st:'OD', cat:'Purchase Return DN', tx:24735.00, ig:4452.30, cg:0, sg:0, cs:0 }
+        ],
+        cn: [
+          { d:'2026-11-21', p:'Brij Gopal Construction Co. Pvt. Ltd. (Odisha)', inv:'RUD/CN/26-27/025', g:'21AADCB7702J1Z0', st:'OD', tx:4649.93, ig:836.99, cg:0, sg:0, cs:0 },
+          { d:'2026-11-23', p:'Brij Gopal Construction Co. Pvt. Ltd. (Odisha)', inv:'RUD/CN/26-27/026', g:'21AADCB7702J1Z0', st:'OD', tx:25971.75, ig:4674.92, cg:0, sg:0, cs:0 }
+        ],
+        b2b: [
+          { d:'2026-11-30', p:'Matched UP Vendors (Summary)', inv:'MATCH-UP', g:'09MATCHED0000Z1', per:"Nov'26", rcm:false, tx:10392885.94, ig:1870719.33, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-11-30', p:'Matched Odisha Vendors (Summary)', inv:'MATCH-OD', g:'21MATCHED0000Z1', per:"Nov'26", rcm:false, tx:9171382.63, ig:1650848.87, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-11-30', p:'Matched HR Vendors (Summary)', inv:'MATCH-HR', g:'06MATCHED0000Z1', per:"Nov'26", rcm:false, tx:2827204.42, ig:395676.33, cg:56610.24, sg:56610.24, cs:0, blocked:false },
+          { d:'2026-11-30', p:'Matched UK Vendors (Summary)', inv:'MATCH-UK', g:'05MATCHED0000Z1', per:"Nov'26", rcm:false, tx:888562.21, ig:94557.99, cg:32691.60, sg:32691.60, cs:0, blocked:false },
+          { d:'2026-11-30', p:'Matched RJ Vendors (Summary)', inv:'MATCH-RJ', g:'08MATCHED0000Z1', per:"Nov'26", rcm:false, tx:573994.75, ig:37918.77, cg:32700.14, sg:32700.14, cs:0, blocked:false },
+          { d:'2026-11-30', p:'Matched WB Vendors (Summary)', inv:'MATCH-WB', g:'19MATCHED0000Z1', per:"Nov'26", rcm:false, tx:26136.80, ig:4704.62, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-11-19', p:'BERGER PAINTS INDIA LTD (UP)', inv:'497-710-26IVBR', g:'09AABCB0976E1ZT', per:"Nov'26", rcm:false, tx:1058750.00, ig:190575.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-11-21', p:'GSEVEN COMPUTER BUSINESS PVT LTD', inv:'GS/Nov/492', g:'07AACCG4745R1Z1', per:"Nov'26", rcm:false, tx:13500.00, ig:0, cg:1215.00, sg:1215.00, cs:0, blocked:false },
+          { d:'2026-10-31', p:'RITIK PIPE FITTING CO.', inv:'RPF/26-27/345', g:'07EFRPM1073R1ZK', per:"Nov'26", rcm:false, tx:58050.50, ig:0, cg:5224.55, sg:5224.55, cs:0, blocked:false },
+          { d:'2026-10-05', p:'M/S BHARTIYA MACHINERY AND MILL STORE', inv:'237', g:'09AIIPA4514H2ZI', per:"Oct'26", rcm:false, tx:38500.00, ig:6930.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-10-07', p:'M/S BHARTIYA MACHINERY AND MILL STORE', inv:'242', g:'09AIIPA4514H2ZI', per:"Oct'26", rcm:false, tx:38500.00, ig:6930.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-10-10', p:'M/S BHARTIYA MACHINERY AND MILL STORE', inv:'244', g:'09AIIPA4514H2ZI', per:"Oct'26", rcm:false, tx:38500.00, ig:6930.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-10-11', p:'M/S BHARTIYA MACHINERY AND MILL STORE', inv:'247', g:'09AIIPA4514H2ZI', per:"Oct'26", rcm:false, tx:38500.00, ig:6930.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-10-12', p:'M/S BHARTIYA MACHINERY AND MILL STORE', inv:'248', g:'09AIIPA4514H2ZI', per:"Oct'26", rcm:false, tx:38500.00, ig:6930.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-10-15', p:'R R ALKALIES', inv:'RRA/26-27/0853', g:'09AAKFR3918A1ZA', per:"Oct'26", rcm:false, tx:102500.00, ig:18450.00, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-11-16', p:'MSBE TRADE SECURITIES LIMITED', inv:'0710111260000322', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:679.69, ig:0, cg:61.17, sg:61.17, cs:0, blocked:true },
+          { d:'2026-11-17', p:'MSBE TRADE SECURITIES LIMITED', inv:'0710111260000354', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:2047.33, ig:0, cg:184.26, sg:184.26, cs:0, blocked:true },
+          { d:'2026-11-23', p:'MSBE TRADE SECURITIES LIMITED', inv:'0710111260000464', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:2084.57, ig:0, cg:187.61, sg:187.61, cs:0, blocked:true },
+          { d:'2026-11-30', p:'MSBE TRADE SECURITIES LIMITED', inv:'0710111260000578', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:3910.34, ig:0, cg:351.93, sg:351.93, cs:0, blocked:true },
+          { d:'2026-11-19', p:'MSBE TRADE SECURITIES LIMITED', inv:'0720111260000135', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:584.57, ig:0, cg:52.61, sg:52.61, cs:0, blocked:true },
+          { d:'2026-11-25', p:'MSBE TRADE SECURITIES LIMITED', inv:'0720111260000168', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:1173.62, ig:0, cg:105.63, sg:105.63, cs:0, blocked:true },
+          { d:'2026-11-27', p:'MSBE TRADE SECURITIES LIMITED', inv:'0720111260000189', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:1171.63, ig:0, cg:105.45, sg:105.45, cs:0, blocked:true },
+          { d:'2026-11-30', p:'MSBE TRADE SECURITIES LIMITED', inv:'0720111260000199', g:'07AAACB2837M1ZL', per:"Nov'26", rcm:false, tx:591.95, ig:0, cg:53.28, sg:53.28, cs:0, blocked:true },
+          { d:'2026-11-26', p:'VRL LOGISTICS LIMITED.', inv:'3691086394', g:'07AABCV3609C1ZP', per:"Nov'26", rcm:true, tx:100.00, ig:0, cg:2.50, sg:2.50, cs:0, blocked:false },
+          { d:'2026-11-23', p:'VRL LOGISTICS LIMITED.', inv:'15412000481', g:'24AABCV3609C1ZT', per:"Nov'26", rcm:true, tx:3350.00, ig:167.50, cg:0, sg:0, cs:0, blocked:false },
+          { d:'2026-11-25', p:'VRL LOGISTICS LIMITED.', inv:'15412000487', g:'24AABCV3609C1ZT', per:"Nov'26", rcm:true, tx:6210.00, ig:310.50, cg:0, sg:0, cs:0, blocked:false }
+        ],
+        cdnr: [
+          { d:'2026-11-23', p:'UMESH EARTH MOVERS', inv:'97', g:'19AAAFU7932P1ZF', per:"Nov'26", tx:24735.00, ig:4452.30, cg:0, sg:0, cs:0 },
+          { d:'2026-10-06', p:'R R ALKALIES', inv:'CN/26-27/15', g:'09AAKFR3918A1ZA', per:"Oct'26", tx:1050.00, ig:189.00, cg:0, sg:0, cs:0 },
+          { d:'2026-11-21', p:'M/S.ACES INDIA', inv:'21/26-27', g:'21DSFPP3880M1ZC', per:"Nov'26", tx:4428.50, ig:797.13, cg:0, sg:0, cs:0 }
+        ],
+        rcm: [
+          { id:1, d:'2026-11-01', vch:'839', p:'Vikas Gautam (Rent)', cat:'Rent', g:'', tx:13000, rate:18, ig:0, cg:1170, sg:1170, cs:0, elig:true },
+          { id:2, d:'2026-11-04', vch:'904', p:'PRINCE TRANSPORT CO', cat:'GTA / Freight', g:'', tx:2300, rate:5, ig:115, cg:0, sg:0, cs:0, elig:true },
+          { id:3, d:'2026-11-23', vch:'1066', p:'Vrl Logistics Limited.', cat:'GTA / Freight', g:'24AABCV3609C1ZT', tx:3350, rate:5, ig:167.50, cg:0, sg:0, cs:0, elig:true },
+          { id:4, d:'2026-11-25', vch:'1067', p:'Vrl Logistics Limited.', cat:'GTA / Freight', g:'24AABCV3609C1ZT', tx:6210, rate:5, ig:310.50, cg:0, sg:0, cs:0, elig:true },
+          { id:5, d:'2026-11-26', vch:'1065', p:'Vrl Logistics Limited. Dl', cat:'GTA / Freight', g:'07AABCV3609C1ZP', tx:100, rate:5, ig:0, cg:2.50, sg:2.50, cs:0, elig:true },
+          { id:6, d:'2026-11-30', vch:'992', p:'MANOJ SHARMA - Rent', cat:'Rent', g:'', tx:14000, rate:18, ig:0, cg:1260, sg:1260, cs:0, elig:true }
+        ],
+        blocked: [],
+        priorPending: [
+          { id:1, d:'2026-07-24', p:'Maruti Trading Company', g:'07CDFPS5556M1ZU', inv:'369', tx:67000, ig:0, cg:6030, sg:6030, note:'Check QRMP/Missed' },
+          { id:2, d:'2026-08-02', p:'Maruti Trading Company', g:'07CDFPS5556M1ZU', inv:'373', tx:726960, ig:0, cg:65426.40, sg:65426.40, note:'Check QRMP/Missed' },
+          { id:3, d:'2026-08-27', p:'Maruti Trading Company', g:'07CDFPS5556M1ZU', inv:'381', tx:23475, ig:0, cg:2112.75, sg:2112.75, note:'Check QRMP/Missed' },
+          { id:4, d:'2026-10-17', p:"Life's Safety Solutions", g:'07ANVPK4326R1Z3', inv:'405/2026-27', tx:67715, ig:0, cg:6094.34, sg:6094.34, note:'Follow up' },
+          { id:5, d:'2026-10-22', p:'Sharma G Do Bhai Sanitory & Hardware Store', g:'06DBRPR0952R1ZO', inv:'592', tx:104310, ig:18775.80, cg:0, sg:0, note:'Follow up' },
+          { id:6, d:'2026-10-23', p:'Maruti Trading Company', g:'07CDFPS5556M1ZU', inv:'385', tx:191150, ig:0, cg:17203.50, sg:17203.50, note:'Check QRMP/Missed' }
+        ]
+      };
+    }
+
+    function createBlankClient(name='New Client Pvt Ltd', gstin='', fy='2026-27', period="Dec'26", freq='Monthly') {
+      return {
+        id: 'cl-' + Date.now(),
+        legalName: name, tradeName: name, gstin, fy, period, freq,
+        gstr1Arn: '', gstr2bDate: '', autoBlockKeywords: 'MSBE, SHARE BROKER, CSR',
+        opening: { ig:0, cg:0, sg:0, cs:0 },
+        manual4b2: { ig:0, cg:0, sg:0, cs:0 },
+        claimMode: 'A', allowRentRcm: true,
+        gstr1: { t4aTx:0, t4aIg:0, b2cTax:0, t9bTx:0, t9bIg:0, t13:0 },
+        sales:[], purchase:[], dn:[], cn:[], b2b:[], cdnr:[], rcm:[], blocked:[], priorPending:[]
+      };
+    }
+
+    let app = { activeId: '', clients: [] };
+    let modalMode = 'edit';
+    let reconFilter = 'ALL';
+    let b2bSubTab = 'b2b';
+    let charts = {};
+    let mapperCtx = null;
+
+    function activeClient() { return app.clients.find(c => c.id === app.activeId) || app.clients[0]; }
+    function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(app)); } catch(e) {} }
+    function loadStore() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && Array.isArray(s.clients) && s.clients.length) { app = s; return; }
+      } catch(e) {}
+      const d = createDemoClient();
+      app = { activeId: d.id, clients: [d] };
+      persist();
+    }
+
+    // =========================================================================
+    // RECONCILIATION & GENERALIZED RULE 88A ENGINE
+    // =========================================================================
+    function isKeywordBlocked(c, name) {
+      const kws = String(c.autoBlockKeywords || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      const u = String(name || '').toUpperCase();
+      return kws.some(k => u.includes(k));
+    }
+
+    function runRecon(c) {
+      const bExact = new Map(), bInv = new Map(), matchedB = new Set();
+      c.b2b.forEach((b, i) => {
+        bExact.set(normKey(b.g) + '|' + normKey(b.inv), i);
+        const k = normKey(b.inv);
+        if (!bInv.has(k)) bInv.set(k, []);
+        bInv.get(k).push(i);
+      });
+
+      const add = (t, r) => { t.cnt++; t.tx=r2(t.tx+num(r.tx)); t.ig=r2(t.ig+num(r.ig)); t.cg=r2(t.cg+num(r.cg)); t.sg=r2(t.sg+num(r.sg)); t.cs=r2(t.cs+num(r.cs)); };
+      const mk = () => ({ cnt:0, tx:0, ig:0, cg:0, sg:0, cs:0 });
+      const bk = { exact:mk(), mismatch:mk(), missing:mk(), rcm2b:mk(), blocked:mk(), prior:mk(), unbooked:mk() };
+      const rows = [];
+
+      c.purchase.forEach(p => {
+        const k = normKey(p.g) + '|' + normKey(p.inv);
+        if (bExact.has(k)) {
+          const i = bExact.get(k); matchedB.add(i); add(bk.exact, c.b2b[i]);
+        } else {
+          const cands = bInv.get(normKey(p.inv)) || [];
+          const pTax = num(p.ig)+num(p.cg)+num(p.sg)+num(p.cs);
+          const hit = cands.find(i => !matchedB.has(i) && Math.abs((num(c.b2b[i].ig)+num(c.b2b[i].cg)+num(c.b2b[i].sg)+num(c.b2b[i].cs)) - pTax) <= 5);
+          if (hit !== undefined) {
+            matchedB.add(hit); add(bk.mismatch, c.b2b[hit]);
+            rows.push({ part:'3A/3B', status:'GSTIN Mismatch', p:p.p, inv:p.inv, gPr:p.g, g2b:c.b2b[hit].g, tx:p.tx, tax:pTax, note:'Sister-state GSTIN differs — verify original bill' });
+          } else {
+            add(bk.missing, p);
+            rows.push({ part:'3A', status:'Missing in GSTR-2B', p:p.p, inv:p.inv, gPr:p.g, g2b:'—', tx:p.tx, tax:pTax, note:'Hold ITC / Follow up (QRMP or missed)' });
+          }
+        }
+      });
+
+      c.b2b.forEach((b, i) => {
+        if (matchedB.has(i)) return;
+        const tax = r2(num(b.ig)+num(b.cg)+num(b.sg)+num(b.cs));
+        if (b.rcm) {
+          add(bk.rcm2b, b);
+          rows.push({ part:'3B', status:'RCM - See RCM Tab', p:b.p, inv:b.inv, gPr:'—', g2b:b.g, tx:b.tx, tax, note:'Pay cash 3.1(d), claim 4(A)(3)' });
+        } else if (b.blocked || isKeywordBlocked(c, b.p)) {
+          add(bk.blocked, b);
+          rows.push({ part:'3B', status:'Ineligible - 4(B)(1)', p:b.p, inv:b.inv, gPr:'—', g2b:b.g, tx:b.tx, tax, note:'Auto-blocked keyword / manual flag' });
+        } else if (b.per && c.period && normKey(b.per) !== normKey(c.period)) {
+          add(bk.prior, b);
+          rows.push({ part:'3B', status:`Prior Period (${b.per})`, p:b.p, inv:b.inv, gPr:'—', g2b:b.g, tx:b.tx, tax, note:'Check prior books (avoid double claim)' });
+        } else {
+          add(bk.unbooked, b);
+          rows.push({ part:'3B', status:'Unbooked in PR', p:b.p, inv:b.inv, gPr:'—', g2b:b.g, tx:b.tx, tax, note:'Book in Tally & review ITC' });
+        }
+      });
+
+      return { bk, rows };
+    }
+
+    function calcTax(c, modeOverride, rentOverride) {
+      const mode = modeOverride || c.claimMode || 'A';
+      const allowRent = rentOverride !== undefined ? rentOverride : c.allowRentRcm;
+      const recon = runRecon(c);
+
+      // Outward 3.1(a): Sales + Outward DN - Outward CN
+      const outDn = c.dn.filter(d => d.cat === 'Outward DN');
+      const prDn = c.dn.filter(d => d.cat !== 'Outward DN');
+      const sum = (arr, k) => r2(arr.reduce((s, r) => s + num(r[k]), 0));
+
+      const outTx = r2(sum(c.sales,'tx') + sum(outDn,'tx') - sum(c.cn,'tx'));
+      const outIg = r2(sum(c.sales,'ig') + sum(outDn,'ig') - sum(c.cn,'ig'));
+      const outCg = r2(sum(c.sales,'cg') + sum(outDn,'cg') - sum(c.cn,'cg'));
+      const outSg = r2(sum(c.sales,'sg') + sum(outDn,'sg') - sum(c.cn,'sg'));
+      const outCs = r2(sum(c.sales,'cs') + sum(outDn,'cs') - sum(c.cn,'cs'));
+      const outTot = r2(outIg + outCg + outSg + outCs);
+
+      // RCM
+      const rcmPayTx = sum(c.rcm,'tx');
+      const rcmPayIg = sum(c.rcm,'ig'), rcmPayCg = sum(c.rcm,'cg'), rcmPaySg = sum(c.rcm,'sg'), rcmPayCs = sum(c.rcm,'cs');
+      const rcmPayTot = r2(rcmPayIg+rcmPayCg+rcmPaySg+rcmPayCs);
+      const rcmElig = c.rcm.filter(r => r.elig && (r.cat !== 'Rent' || allowRent));
+      const rcmItcIg = sum(rcmElig,'ig'), rcmItcCg = sum(rcmElig,'cg'), rcmItcSg = sum(rcmElig,'sg'), rcmItcCs = sum(rcmElig,'cs');
+      const rcmItcTot = r2(rcmItcIg+rcmItcCg+rcmItcSg+rcmItcCs);
+
+      // 4(A)(5)
+      const cn2bIg = sum(c.cdnr,'ig'), cn2bCg = sum(c.cdnr,'cg'), cn2bSg = sum(c.cdnr,'sg'), cn2bCs = sum(c.cdnr,'cs');
+      let a5Ig=0, a5Cg=0, a5Sg=0, a5Cs=0;
+      const b = recon.bk;
+      if (mode === 'A') {
+        a5Ig = r2(b.exact.ig+b.mismatch.ig+b.blocked.ig+b.prior.ig+b.unbooked.ig-cn2bIg);
+        a5Cg = r2(b.exact.cg+b.mismatch.cg+b.blocked.cg+b.prior.cg+b.unbooked.cg-cn2bCg);
+        a5Sg = r2(b.exact.sg+b.mismatch.sg+b.blocked.sg+b.prior.sg+b.unbooked.sg-cn2bSg);
+        a5Cs = r2(b.exact.cs+b.mismatch.cs+b.blocked.cs+b.prior.cs+b.unbooked.cs-cn2bCs);
+      } else if (mode === 'B') {
+        a5Ig = r2(b.exact.ig+b.mismatch.ig-cn2bIg); a5Cg = r2(b.exact.cg+b.mismatch.cg-cn2bCg);
+        a5Sg = r2(b.exact.sg+b.mismatch.sg-cn2bSg); a5Cs = r2(b.exact.cs+b.mismatch.cs-cn2bCs);
+      } else if (mode === 'D') {
+        a5Ig = r2(b.exact.ig-cn2bIg); a5Cg = r2(b.exact.cg-cn2bCg); a5Sg = r2(b.exact.sg-cn2bSg); a5Cs = r2(b.exact.cs-cn2bCs);
+      } else {
+        a5Ig = r2(sum(c.purchase,'ig') - sum(prDn,'ig')); a5Cg = r2(sum(c.purchase,'cg') - sum(prDn,'cg'));
+        a5Sg = r2(sum(c.purchase,'sg') - sum(prDn,'sg')); a5Cs = r2(sum(c.purchase,'cs') - sum(prDn,'cs'));
+      }
+
+      // 4(B)(1) Permanent Blocked (auto-blocked 2B rows + manual blocked entries)
+      const blkManIg = sum(c.blocked,'ig'), blkManCg = sum(c.blocked,'cg'), blkManSg = sum(c.blocked,'sg'), blkManCs = sum(c.blocked,'cs');
+      const revIg = r2(((mode==='B'||mode==='D') ? 0 : b.blocked.ig) + blkManIg);
+      const revCg = r2(((mode==='B'||mode==='D') ? 0 : b.blocked.cg) + blkManCg);
+      const revSg = r2(((mode==='B'||mode==='D') ? 0 : b.blocked.sg) + blkManSg);
+      const revCs = r2(((mode==='B'||mode==='D') ? 0 : b.blocked.cs) + blkManCs);
+      const revTot = r2(revIg+revCg+revSg+revCs);
+
+      const m2Ig=num(c.manual4b2.ig), m2Cg=num(c.manual4b2.cg), m2Sg=num(c.manual4b2.sg), m2Cs=num(c.manual4b2.cs);
+      const cIg = r2(Math.max(0, a5Ig + rcmItcIg - revIg - m2Ig));
+      const cCg = r2(Math.max(0, a5Cg + rcmItcCg - revCg - m2Cg));
+      const cSg = r2(Math.max(0, a5Sg + rcmItcSg - revSg - m2Sg));
+      const cCs = r2(Math.max(0, a5Cs + rcmItcCs - revCs - m2Cs));
+      const cTot = r2(cIg + cCg + cSg + cCs);
+
+      // GENERALIZED RULE 88A / SEC 49A / 49B SET-OFF
+      let avI = r2(cIg + num(c.opening.ig)), avC = r2(cCg + num(c.opening.cg)), avS = r2(cSg + num(c.opening.sg)), avCs = r2(cCs + num(c.opening.cs));
+      let lI = outIg, lC = outCg, lS = outSg, lCs = outCs;
+      const take = (av, li) => { const u = r2(Math.min(av, li)); return u; };
+      const i2i = take(avI, lI); avI=r2(avI-i2i); lI=r2(lI-i2i);
+      const i2c = take(avI, lC); avI=r2(avI-i2c); lC=r2(lC-i2c);
+      const i2s = take(avI, lS); avI=r2(avI-i2s); lS=r2(lS-i2s);
+      const c2c = take(avC, lC); avC=r2(avC-c2c); lC=r2(lC-c2c);
+      const c2i = take(avC, lI); avC=r2(avC-c2i); lI=r2(lI-c2i);
+      const s2s = take(avS, lS); avS=r2(avS-s2s); lS=r2(lS-s2s);
+      const s2i = take(avS, lI); avS=r2(avS-s2i); lI=r2(lI-s2i);
+      const cs2cs = take(avCs, lCs); avCs=r2(avCs-cs2cs); lCs=r2(lCs-cs2cs);
+
+      const cashIg = r2(lI + rcmPayIg), cashCg = r2(lC + rcmPayCg), cashSg = r2(lS + rcmPaySg), cashCs = r2(lCs + rcmPayCs);
+      const cashTot = r2(cashIg + cashCg + cashSg + cashCs);
+      const sec170 = Math.round(cashIg) + Math.round(cashCg) + Math.round(cashSg) + Math.round(cashCs);
+
+      return {
+        recon, outTx, outIg, outCg, outSg, outCs, outTot,
+        rcmPayTx, rcmPayIg, rcmPayCg, rcmPaySg, rcmPayCs, rcmPayTot,
+        rcmItcIg, rcmItcCg, rcmItcSg, rcmItcCs, rcmItcTot,
+        a5Ig, a5Cg, a5Sg, a5Cs, revIg, revCg, revSg, revCs, revTot,
+        m2Ig, m2Cg, m2Sg, m2Cs, cIg, cCg, cSg, cCs, cTot,
+        setoff: { i2i, i2c, i2s, c2c, c2i, s2s, s2i, cs2cs },
+        close: { ig:avI, cg:avC, sg:avS, cs:avCs },
+        outCash: { ig:lI, cg:lC, sg:lS, cs:lCs },
+        cashIg, cashCg, cashSg, cashCs, cashTot, sec170
+      };
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderAll() {
+      const c = activeClient();
+      const t = calcTax(c);
+
+      // Header & Sidebar
+      document.getElementById('client-switcher').innerHTML = app.clients.map(cl => `<option value="${cl.id}" ${cl.id===c.id?'selected':''}>${cl.legalName} (${cl.period})</option>`).join('');
+      const st = c.gstin ? stateOf(c.gstin) : 'No GSTIN';
+      document.getElementById('hdr-gstin').textContent = c.gstin || 'No GSTIN';
+      document.getElementById('hdr-state').textContent = st;
+      document.getElementById('hdr-period').textContent = `${c.period} • FY ${c.fy}`;
+      document.getElementById('sb-client').textContent = c.legalName;
+      document.getElementById('sb-gstin').textContent = `GSTIN: ${c.gstin || '—'}`;
+      document.getElementById('sb-period').textContent = `FY ${c.fy} • ${c.period}`;
+      document.getElementById('top-cash-badge').textContent = fmt(t.cashTot);
+
+      // Nav counts
+      document.getElementById('nav-cnt-sales').textContent = c.sales.length;
+      document.getElementById('nav-cnt-purchase').textContent = c.purchase.length;
+      document.getElementById('nav-cnt-dn').textContent = c.dn.length;
+      document.getElementById('nav-cnt-cn').textContent = c.cn.length;
+      document.getElementById('nav-cnt-2b').textContent = c.b2b.length;
+      document.getElementById('nav-cnt-rcm').textContent = c.rcm.length;
+      document.getElementById('nav-cnt-blocked').textContent = t.recon.bk.blocked.cnt + c.blocked.length;
+
+      // Dashboard
+      document.getElementById('dash-client-name').textContent = c.legalName;
+      document.getElementById('dash-client-meta').textContent = `GSTIN: ${c.gstin||'—'} (${st}) • FY ${c.fy} • ${c.period} • ${c.freq}`;
+      document.getElementById('claim-mode').value = c.claimMode || 'A';
+      document.getElementById('toggle-rent-rcm').checked = c.allowRentRcm !== false;
+      document.getElementById('dash-open-ig').value = c.opening.ig;
+      document.getElementById('dash-open-cg').value = c.opening.cg;
+      document.getElementById('dash-open-sg').value = c.opening.sg;
+      document.getElementById('dash-open-cs').value = c.opening.cs;
+
+      const sumPurch = r2(c.purchase.reduce((s,r)=>s+num(r.tx),0) - c.dn.filter(d=>d.cat!=='Outward DN').reduce((s,r)=>s+num(r.tx),0));
+      const spread = r2(t.outTx - sumPurch);
+      const margin = t.outTx > 0 ? ((spread/t.outTx)*100).toFixed(2)+'%' : '0.00%';
+      const diff88c = r2(t.outTot - (num(c.gstr1.t4aIg)+num(c.gstr1.t9bIg)+num(c.gstr1.b2cTax)));
+
+      document.getElementById('kpi-outward').textContent = fmt(t.outTot);
+      document.getElementById('kpi-outward-sub').textContent = `Taxable ${fmt(t.outTx)} • 88C Diff: ${fmt(diff88c)}`;
+      document.getElementById('kpi-itc').textContent = fmt(t.cTot);
+      document.getElementById('kpi-itc-sub').textContent = `Mode ${c.claimMode} • After 4(B) Reversals`;
+      document.getElementById('kpi-cash').textContent = fmt(t.cashTot);
+      document.getElementById('kpi-cash-sub').textContent = `Sec 170 Rounded: ₹${fmtInt(t.sec170)}`;
+      document.getElementById('kpi-rcm').textContent = fmt(t.rcmPayTot);
+      document.getElementById('kpi-rcm-sub').textContent = `${c.rcm.length} entries • ${c.rcm.filter(r=>!r.g).length} Self-Inv due`;
+      document.getElementById('kpi-blk').textContent = fmt(t.revTot);
+      document.getElementById('kpi-blk-sub').textContent = `${t.recon.bk.blocked.cnt + c.blocked.length} blocked bills`;
+      document.getElementById('kpi-spread').textContent = fmt(spread);
+      document.getElementById('kpi-spread-sub').textContent = `Margin: ${margin}`;
+
+      document.getElementById('challan-tbody').innerHTML = `
+        <tr><td class="px-4 py-2 font-semibold">IGST</td><td class="px-4 py-2 text-right">${fmt(t.outCash.ig)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayIg)}</td><td class="px-4 py-2 text-right font-bold text-navy">${fmt(t.cashIg)}</td><td class="px-4 py-2 text-right">₹${fmtInt(Math.round(t.cashIg))}</td></tr>
+        <tr><td class="px-4 py-2 font-semibold">CGST</td><td class="px-4 py-2 text-right">${fmt(t.outCash.cg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayCg)}</td><td class="px-4 py-2 text-right font-bold text-navy">${fmt(t.cashCg)}</td><td class="px-4 py-2 text-right">₹${fmtInt(Math.round(t.cashCg))}</td></tr>
+        <tr><td class="px-4 py-2 font-semibold">SGST</td><td class="px-4 py-2 text-right">${fmt(t.outCash.sg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPaySg)}</td><td class="px-4 py-2 text-right font-bold text-navy">${fmt(t.cashSg)}</td><td class="px-4 py-2 text-right">₹${fmtInt(Math.round(t.cashSg))}</td></tr>
+        <tr><td class="px-4 py-2 font-semibold">Cess</td><td class="px-4 py-2 text-right">${fmt(t.outCash.cs)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayCs)}</td><td class="px-4 py-2 text-right font-bold text-navy">${fmt(t.cashCs)}</td><td class="px-4 py-2 text-right">₹${fmtInt(Math.round(t.cashCs))}</td></tr>
+        <tr class="bg-crimson-light font-bold text-crimson"><td class="px-4 py-2">Total PMT-06</td><td class="px-4 py-2 text-right">${fmt(t.outCash.ig+t.outCash.cg+t.outCash.sg+t.outCash.cs)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayTot)}</td><td class="px-4 py-2 text-right">${fmt(t.cashTot)}</td><td class="px-4 py-2 text-right">₹${fmtInt(t.sec170)}</td></tr>
+      `;
+
+      const b = t.recon.bk;
+      const hc = [
+        ['1. Rule 88C (1 vs 3B)', Math.abs(diff88c)<1?'PASS — ₹0.00 Diff':`Diff ${fmt(diff88c)}`, Math.abs(diff88c)<1?'sage':'crimson'],
+        ['2. Rule 88D (2B Limit)', c.claimMode==='C'?'WARNING — > 2B!':'OK — Within 2B', c.claimMode==='C'?'crimson':'sage'],
+        ['3. Missing in GSTR-2B', `${b.missing.cnt} bills • ${fmt(b.missing.ig+b.missing.cg+b.missing.sg)}`, b.missing.cnt?'amber':'sage'],
+        ['4. GSTIN Mismatch', `${b.mismatch.cnt} bills • ${fmt(b.mismatch.ig+b.mismatch.cg+b.mismatch.sg)}`, b.mismatch.cnt?'amber':'sage'],
+        ['5. Unbooked 2B', `${b.unbooked.cnt} bills • ${fmt(b.unbooked.ig+b.unbooked.cg+b.unbooked.sg)}`, b.unbooked.cnt?'teal':'sage'],
+        ['6. Prior Period 2B', `${b.prior.cnt} bills • ${fmt(b.prior.ig+b.prior.cg+b.prior.sg)}`, b.prior.cnt?'amber':'sage'],
+        ['7. RCM Self-Invoices', `${c.rcm.filter(r=>!r.g).length} Unreg. due`, 'plum'],
+        ['8. 2B RCM Count', `${b.rcm2b.cnt} in GSTR-2B`, 'sage'],
+        ['9. Table 13 Docs', `GSTR-1: ${c.gstr1.t13}`, 'navy']
+      ];
+      document.getElementById('health-badges').innerHTML = hc.map(([l,v,col]) => `<div class="rounded-lg border border-${col}/30 bg-${col}-light/60 px-3 py-2"><div class="text-[10px] font-semibold uppercase text-slate-600">${l}</div><div class="text-xs font-bold text-${col==='navy'?'navy':col}">${v}</div></div>`).join('');
+
+      renderGstr3b(c, t);
+      renderRecon(c, t);
+      renderOutward(c, t);
+      renderSimpleRegister('sales', 'Sales Register', 'Upload Tally Sales .xlsx/.xls/.csv', c.sales, false);
+      renderSimpleRegister('purchase', 'Purchase Register', 'Upload Tally Purchase .xlsx/.xls/.csv', c.purchase, false);
+      renderSimpleRegister('dn', 'Debit Notes', 'Classify Outward DN vs Purchase Return DN', c.dn, true);
+      renderSimpleRegister('cn', 'Credit Notes', 'Outward Credit Notes (reduces 3.1a / 9B)', c.cn, false);
+      renderGstr2bTab(c);
+      renderRcmTab(c);
+      renderBlockedTab(c, t);
+      renderLaws();
+      renderChecklist(c, t, diff88c);
+      renderCharts(c, t);
+    }
+
+    function renderGstr3b(c, t) {
+      document.getElementById('g3b-t31').innerHTML = `
+        <tr><td class="px-4 py-2 font-medium">3.1(a) Outward Taxable Supplies</td><td class="px-4 py-2 text-right">${fmt(t.outTx)}</td><td class="px-4 py-2 text-right">${fmt(t.outIg)}</td><td class="px-4 py-2 text-right">${fmt(t.outCg)}</td><td class="px-4 py-2 text-right">${fmt(t.outSg)}</td><td class="px-4 py-2 text-right">${fmt(t.outCs)}</td><td class="px-4 py-2 text-[10px]">Sec 9/34</td></tr>
+        <tr><td class="px-4 py-2 font-medium text-plum">3.1(d) Inward Supplies Liable to RCM</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayTx)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayIg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayCg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPaySg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmPayCs)}</td><td class="px-4 py-2 text-[10px]">Sec 9(3)</td></tr>
+      `;
+      document.getElementById('g3b-t4').innerHTML = `
+        <tr><td class="px-4 py-2">4(A)(3) Inward RCM ITC</td><td class="px-4 py-2 text-right">${fmt(t.rcmItcIg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmItcCg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmItcSg)}</td><td class="px-4 py-2 text-right">${fmt(t.rcmItcCs)}</td><td class="px-4 py-2 text-right font-semibold">${fmt(t.rcmItcTot)}</td><td class="px-4 py-2 text-[10px]">Sec 16(1)</td></tr>
+        <tr><td class="px-4 py-2">4(A)(5) All Other ITC — Net (Mode ${c.claimMode})</td><td class="px-4 py-2 text-right">${fmt(t.a5Ig)}</td><td class="px-4 py-2 text-right">${fmt(t.a5Cg)}</td><td class="px-4 py-2 text-right">${fmt(t.a5Sg)}</td><td class="px-4 py-2 text-right">${fmt(t.a5Cs)}</td><td class="px-4 py-2 text-right font-semibold">${fmt(t.a5Ig+t.a5Cg+t.a5Sg+t.a5Cs)}</td><td class="px-4 py-2 text-[10px]">Rule 36(4)</td></tr>
+        <tr class="text-crimson"><td class="px-4 py-2">Less: 4(B)(1) Permanent Blocked (Broker/CSR/17(5))</td><td class="px-4 py-2 text-right">−${fmt(t.revIg)}</td><td class="px-4 py-2 text-right">−${fmt(t.revCg)}</td><td class="px-4 py-2 text-right">−${fmt(t.revSg)}</td><td class="px-4 py-2 text-right">−${fmt(t.revCs)}</td><td class="px-4 py-2 text-right font-semibold">−${fmt(t.revTot)}</td><td class="px-4 py-2 text-[10px]">Sec 17(5)</td></tr>
+        <tr class="text-amber"><td class="px-4 py-2">Less: 4(B)(2) Others (Rule 37/37A Manual)</td><td class="px-4 py-2 text-right">−${fmt(t.m2Ig)}</td><td class="px-4 py-2 text-right">−${fmt(t.m2Cg)}</td><td class="px-4 py-2 text-right">−${fmt(t.m2Sg)}</td><td class="px-4 py-2 text-right">−${fmt(t.m2Cs)}</td><td class="px-4 py-2 text-right font-semibold">−${fmt(t.m2Ig+t.m2Cg+t.m2Sg+t.m2Cs)}</td><td class="px-4 py-2 text-[10px]">Rule 37</td></tr>
+        <tr class="bg-sage-light font-bold text-sage"><td class="px-4 py-2">4(C) Net ITC Available</td><td class="px-4 py-2 text-right">${fmt(t.cIg)}</td><td class="px-4 py-2 text-right">${fmt(t.cCg)}</td><td class="px-4 py-2 text-right">${fmt(t.cSg)}</td><td class="px-4 py-2 text-right">${fmt(t.cCs)}</td><td class="px-4 py-2 text-right">${fmt(t.cTot)}</td><td class="px-4 py-2 text-[10px]">Sec 41</td></tr>
+      `;
+      const s = t.setoff;
+      document.getElementById('g3b-t61').innerHTML = `
+        <tr><td class="px-4 py-2">IGST Credit Used (I→I: ${fmt(s.i2i)}, I→C: ${fmt(s.i2c)}, I→S: ${fmt(s.i2s)})</td><td class="px-4 py-2 text-right">${fmt(s.i2i)}</td><td class="px-4 py-2 text-right">${fmt(s.i2c)}</td><td class="px-4 py-2 text-right">${fmt(s.i2s)}</td><td class="px-4 py-2 text-right">—</td><td class="px-4 py-2 text-right font-semibold">${fmt(s.i2i+s.i2c+s.i2s)}</td></tr>
+        <tr><td class="px-4 py-2">CGST Credit Used (C→C: ${fmt(s.c2c)}, C→I: ${fmt(s.c2i)})</td><td class="px-4 py-2 text-right">${fmt(s.c2i)}</td><td class="px-4 py-2 text-right">${fmt(s.c2c)}</td><td class="px-4 py-2 text-right">₹0.00</td><td class="px-4 py-2 text-right">—</td><td class="px-4 py-2 text-right font-semibold">${fmt(s.c2c+s.c2i)}</td></tr>
+        <tr><td class="px-4 py-2">SGST Credit Used (S→S: ${fmt(s.s2s)}, S→I: ${fmt(s.s2i)})</td><td class="px-4 py-2 text-right">${fmt(s.s2i)}</td><td class="px-4 py-2 text-right">₹0.00</td><td class="px-4 py-2 text-right">${fmt(s.s2s)}</td><td class="px-4 py-2 text-right">—</td><td class="px-4 py-2 text-right font-semibold">${fmt(s.s2s+s.s2i)}</td></tr>
+        <tr class="bg-slate-50 font-semibold"><td class="px-4 py-2">Closing Credit Ledger C/F</td><td class="px-4 py-2 text-right">${fmt(t.close.ig)}</td><td class="px-4 py-2 text-right">${fmt(t.close.cg)}</td><td class="px-4 py-2 text-right">${fmt(t.close.sg)}</td><td class="px-4 py-2 text-right">${fmt(t.close.cs)}</td><td class="px-4 py-2 text-right">${fmt(t.close.ig+t.close.cg+t.close.sg+t.close.cs)}</td></tr>
+        <tr class="bg-crimson-light font-bold text-crimson"><td class="px-4 py-2">Total PMT-06 Cash Payable</td><td class="px-4 py-2 text-right">${fmt(t.cashIg)}</td><td class="px-4 py-2 text-right">${fmt(t.cashCg)}</td><td class="px-4 py-2 text-right">${fmt(t.cashSg)}</td><td class="px-4 py-2 text-right">${fmt(t.cashCs)}</td><td class="px-4 py-2 text-right">${fmt(t.cashTot)}</td></tr>
+      `;
+      const mats = [['A',true,'Mode A: Full 2B + RCM'],['A',false,'Mode A: Rent RCM Blocked'],['B',true,'Mode B: Matched Only'],['C',true,'Mode C: Full PR Books'],['D',true,'Mode D: Strict Exact']];
+      document.getElementById('g3b-scenarios').innerHTML = mats.map(([m,rn,lbl]) => {
+        const x = calcTax(c, m, rn);
+        return `<tr class="${m===c.claimMode && rn===c.allowRentRcm?'bg-teal-light/60 font-semibold':''}"><td class="px-4 py-2">${lbl}</td><td class="px-4 py-2 text-right">${fmt(x.cTot)}</td><td class="px-4 py-2 text-right">${fmt(x.cashIg)}</td><td class="px-4 py-2 text-right">${fmt(x.cashCg)}</td><td class="px-4 py-2 text-right">${fmt(x.cashSg)}</td><td class="px-4 py-2 text-right">${fmt(x.cashCs)}</td><td class="px-4 py-2 text-right font-bold text-navy">${fmt(x.cashTot)}</td></tr>`;
+      }).join('');
+    }
+
+    function renderRecon(c, t) {
+      const b = t.recon.bk;
+      document.getElementById('recon-control').innerHTML = `
+        <div class="card p-3.5"><div class="text-[10px] font-bold uppercase text-slate-500">Exact Matches</div><div class="text-lg font-bold text-sage tabular-nums">${b.exact.cnt} buckets</div><div class="text-xs text-slate-500">${fmt(b.exact.ig+b.exact.cg+b.exact.sg)}</div></div>
+        <div class="card p-3.5"><div class="text-[10px] font-bold uppercase text-slate-500">Missing in GSTR-2B</div><div class="text-lg font-bold text-crimson tabular-nums">${b.missing.cnt} bills</div><div class="text-xs text-slate-500">${fmt(b.missing.ig+b.missing.cg+b.missing.sg)}</div></div>
+        <div class="card p-3.5"><div class="text-[10px] font-bold uppercase text-slate-500">GSTIN Mismatch</div><div class="text-lg font-bold text-amber tabular-nums">${b.mismatch.cnt} bills</div><div class="text-xs text-slate-500">${fmt(b.mismatch.ig+b.mismatch.cg+b.mismatch.sg)}</div></div>
+        <div class="card p-3.5"><div class="text-[10px] font-bold uppercase text-slate-500">Prior / Unbooked / Blk</div><div class="text-lg font-bold text-teal tabular-nums">${b.prior.cnt+b.unbooked.cnt+b.blocked.cnt} bills</div><div class="text-xs text-slate-500">${fmt(b.prior.ig+b.unbooked.ig+b.unbooked.cg+b.unbooked.sg+b.blocked.cg+b.blocked.sg)}</div></div>
+      `;
+      const counts = {};
+      t.recon.rows.forEach(r => counts[r.status] = (counts[r.status]||0)+1);
+      const chips = ['ALL', ...Object.keys(counts)];
+      document.getElementById('recon-chips').innerHTML = chips.map(ch => `<button onclick="reconFilter='${ch.replace(/'/g,"\\'")}';renderAll();" class="chip ${reconFilter===ch?'active':''} rounded-full border border-slate-300 px-2.5 py-0.5 text-[10px] font-semibold">${ch==='ALL'?'All ('+t.recon.rows.length+')':ch+' ('+counts[ch]+')'}</button>`).join('');
+      const q = (document.getElementById('recon-search').value||'').toLowerCase();
+      const rows = t.recon.rows.filter(r => (reconFilter==='ALL'||r.status===reconFilter) && (!q || `${r.p} ${r.inv} ${r.gPr} ${r.g2b} ${r.status}`.toLowerCase().includes(q)));
+      document.getElementById('recon-tbody').innerHTML = rows.length ? rows.map(r => `<tr><td class="px-3 py-2 text-[10px] font-semibold text-slate-500">${r.part}</td><td class="px-3 py-2"><span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold">${r.status}</span></td><td class="px-3 py-2"><div class="font-medium">${r.p}</div><div class="text-[10px] text-slate-500">${r.inv}</div></td><td class="px-3 py-2 text-[10px] tabular-nums">PR:${r.gPr}<br/>2B:${r.g2b}</td><td class="px-3 py-2 text-right">${fmt(r.tx)}</td><td class="px-3 py-2 text-right font-semibold">${fmt(r.tax)}</td><td class="px-3 py-2 text-[11px] text-slate-600">${r.note}</td></tr>`).join('') : `<tr><td colspan="7" class="p-6 text-center text-slate-400">No reconciliation exceptions.</td></tr>`;
+
+      const prDns = c.dn.filter(d => d.cat !== 'Outward DN');
+      document.getElementById('recon-cdnr-tbody').innerHTML = c.cdnr.length ? c.cdnr.map(n => {
+        const hit = prDns.find(d => normKey(d.g)===normKey(n.g) && normKey(d.inv)===normKey(n.inv));
+        const nTax = r2(num(n.ig)+num(n.cg)+num(n.sg));
+        return `<tr><td class="px-3 py-2"><div class="font-medium">${n.p}</div><div class="text-[10px] text-slate-500">#${n.inv} (${n.per})</div></td><td class="px-3 py-2 text-right">${fmt(nTax)}</td><td class="px-3 py-2 text-right">${hit?fmt(num(hit.ig)+num(hit.cg)+num(hit.sg)):'—'}</td><td class="px-3 py-2 font-semibold ${hit?'text-sage':'text-amber'}">${hit?'Matched':'Only in 2B'}</td></tr>`;
+      }).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-400">No CDNR notes.</td></tr>`;
+
+      document.getElementById('recon-rcm-tbody').innerHTML = c.rcm.length ? c.rcm.map(r => {
+        const hit = c.b2b.find(b => b.rcm && normKey(b.g)===normKey(r.g) && Math.abs(num(b.tx)-num(r.tx))<=1);
+        return `<tr><td class="px-3 py-2 font-medium">${r.p}</td><td class="px-3 py-2 text-right">${fmt(r.tx)}</td><td class="px-3 py-2 text-right">${fmt(num(r.ig)+num(r.cg)+num(r.sg))}</td><td class="px-3 py-2 text-[11px] font-semibold ${hit?'text-sage':(r.g?'text-teal':'text-amber')}">${hit?'Matched 2B':(r.g?'Not in 2B':'Unreg. — Self-Inv')}</td></tr>`;
+      }).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-400">No RCM entries.</td></tr>`;
+    }
+
+    function renderOutward(c, t) {
+      document.getElementById('g1-4a-tx').value = c.gstr1.t4aTx;
+      document.getElementById('g1-4a-ig').value = c.gstr1.t4aIg;
+      document.getElementById('g1-b2c-tax').value = c.gstr1.b2cTax;
+      document.getElementById('g1-9b-tx').value = c.gstr1.t9bTx;
+      document.getElementById('g1-9b-ig').value = c.gstr1.t9bIg;
+      document.getElementById('g1-t13').value = c.gstr1.t13;
+      const g1Tot = r2(num(c.gstr1.t4aIg) + num(c.gstr1.t9bIg) + num(c.gstr1.b2cTax));
+      const diff = r2(t.outTot - g1Tot);
+      document.getElementById('outward-cmp-tbody').innerHTML = `
+        <tr class="font-semibold"><td class="px-4 py-2.5">Total Outward Liability (3.1a vs GSTR-1)</td><td class="px-4 py-2.5 text-right">${fmt(t.outTx)}</td><td class="px-4 py-2.5 text-right">${fmt(t.outTot)}</td><td class="px-4 py-2.5 text-right">${fmt(g1Tot)}</td><td class="px-4 py-2.5 text-right ${Math.abs(diff)<1?'text-sage':'text-crimson'}">${fmt(diff)}</td><td class="px-4 py-2.5">${Math.abs(diff)<1?'<span class="rounded bg-sage-light px-2 py-0.5 text-[10px] font-bold text-sage">PASS</span>':'<span class="rounded bg-crimson-light px-2 py-0.5 text-[10px] font-bold text-crimson">CHECK</span>'}</td></tr>
+      `;
+      const stMap = {};
+      const addS = (st, k, v) => { const key = st || 'OTHER'; if(!stMap[key]) stMap[key]={sales:0,purch:0}; stMap[key][k]=r2(stMap[key][k]+num(v)); };
+      c.sales.forEach(r => addS(r.st||stateOf(r.g), 'sales', r.tx));
+      c.dn.filter(d=>d.cat==='Outward DN').forEach(r => addS(r.st||stateOf(r.g), 'sales', r.tx));
+      c.cn.forEach(r => addS(r.st||stateOf(r.g), 'sales', -num(r.tx)));
+      c.purchase.forEach(r => addS(r.st||stateOf(r.g), 'purch', r.tx));
+      c.dn.filter(d=>d.cat!=='Outward DN').forEach(r => addS(r.st||stateOf(r.g), 'purch', -num(r.tx)));
+      const keys = Object.keys(stMap);
+      document.getElementById('state-tbody').innerHTML = keys.length ? keys.map(k => {
+        const s = stMap[k], sp = r2(s.sales-s.purch), mg = s.sales>0?((sp/s.sales)*100).toFixed(2)+'%':'—';
+        return `<tr><td class="px-4 py-2 font-semibold">${k}</td><td class="px-4 py-2 text-right">${fmt(s.sales)}</td><td class="px-4 py-2 text-right">${fmt(s.purch)}</td><td class="px-4 py-2 text-right font-semibold ${sp>=0?'text-sage':'text-crimson'}">${sp>=0?'+':''}${fmt(sp)}</td><td class="px-4 py-2 text-right">${mg}</td></tr>`;
+      }).join('') : `<tr><td colspan="5" class="p-4 text-center text-slate-400">Upload Sales/Purchase registers to see state-wise spread.</td></tr>`;
+    }
+
+    function renderSimpleRegister(kind, title, sub, rows, isDn) {
+      const el = document.getElementById('tab-' + kind);
+      const totTx = r2(rows.reduce((s,r)=>s+num(r.tx),0)), totIg = r2(rows.reduce((s,r)=>s+num(r.ig),0)), totCg = r2(rows.reduce((s,r)=>s+num(r.cg),0)), totSg = r2(rows.reduce((s,r)=>s+num(r.sg),0));
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 class="text-lg font-bold text-navy">${title}</h2><p class="text-xs text-slate-500">${sub}</p></div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="dlTemplate('${kind}')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy">Template</button>
+            <button onclick="clearReg('${kind}')" class="rounded-lg border border-crimson/40 bg-white px-2.5 py-1.5 text-xs font-semibold text-crimson">Clear</button>
+          </div>
+        </div>
+        <label class="card flex cursor-pointer items-center justify-center gap-3 border-2 border-dashed border-teal/50 bg-teal-light/40 p-4 text-center hover:border-teal">
+          <span class="text-2xl">📤</span>
+          <div class="text-left"><div class="text-xs font-bold text-navy">Upload ${title} (.xlsx / .xls / .csv)</div><div class="text-[11px] text-slate-600">Smart header detector + Column Mapper Preview</div></div>
+          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="if(this.files[0]) openMapperForFile(this.files[0],'${kind}'); this.value='';" />
+        </label>
+        <div class="card p-3">
+          <form onsubmit="addManualRow(event,'${kind}')" class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-8">
+            <input name="d" type="date" class="rounded border px-2 py-1" required />
+            <input name="p" placeholder="Party Name" class="rounded border px-2 py-1 lg:col-span-2" required />
+            <input name="inv" placeholder="Inv / Vch #" class="rounded border px-2 py-1" required />
+            <input name="g" placeholder="GSTIN" class="rounded border px-2 py-1" />
+            <input name="tx" type="number" step="0.01" placeholder="Taxable ₹" class="rounded border px-2 py-1" required />
+            ${isDn ? `<select name="cat" class="rounded border px-2 py-1"><option>Outward DN</option><option>Purchase Return DN</option></select>` : `<input name="ig" type="number" step="0.01" placeholder="IGST ₹" class="rounded border px-2 py-1" />`}
+            <button type="submit" class="rounded bg-navy px-2.5 py-1 font-bold text-white">+ Add</button>
+          </form>
+        </div>
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto"><table class="w-full text-xs">
+            <thead class="border-b bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Party</th><th class="px-3 py-2">Inv #</th><th class="px-3 py-2">GSTIN</th>${isDn?'<th class="px-3 py-2">Type</th>':''}<th class="px-3 py-2 text-right">Taxable</th><th class="px-3 py-2 text-right">IGST</th><th class="px-3 py-2 text-right">CGST</th><th class="px-3 py-2 text-right">SGST</th><th class="px-3 py-2 text-center">Del</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">${rows.length ? rows.map((r,i)=>`<tr><td class="px-3 py-2 whitespace-nowrap">${r.d||''}</td><td class="px-3 py-2 font-medium">${r.p}</td><td class="px-3 py-2">${r.inv}</td><td class="px-3 py-2 text-[10px]">${r.g||''}</td>${isDn?`<td class="px-3 py-2 text-[10px] font-semibold">${r.cat}</td>`:''}<td class="px-3 py-2 text-right">${fmt(r.tx)}</td><td class="px-3 py-2 text-right">${fmt(r.ig)}</td><td class="px-3 py-2 text-right">${fmt(r.cg)}</td><td class="px-3 py-2 text-right">${fmt(r.sg)}</td><td class="px-3 py-2 text-center"><button onclick="delRegRow('${kind}',${i})" class="text-crimson hover:underline">✕</button></td></tr>`).join('') : `<tr><td colspan="10" class="p-6 text-center text-slate-400">No rows yet. Upload an Excel file or add manually above.</td></tr>`}</tbody>
+            <tfoot class="bg-slate-100 font-bold tabular-nums"><tr><td colspan="${isDn?5:4}" class="px-3 py-2">Totals (${rows.length} rows)</td><td class="px-3 py-2 text-right">${fmt(totTx)}</td><td class="px-3 py-2 text-right">${fmt(totIg)}</td><td class="px-3 py-2 text-right">${fmt(totCg)}</td><td class="px-3 py-2 text-right">${fmt(totSg)}</td><td></td></tr></tfoot>
+          </table></div>
+        </div>`;
+    }
+
+    function renderGstr2bTab(c) {
+      const el = document.getElementById('tab-gstr2b');
+      const rows = b2bSubTab === 'b2b' ? c.b2b : c.cdnr;
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 class="text-lg font-bold text-navy">GSTR-2B Portal Workbook</h2><p class="text-xs text-slate-500">Upload GST Portal GSTR-2B .xlsx — auto-reads Read me, B2B & B2B-CDNR sheets.</p></div>
+          <button onclick="clearReg('gstr2b')" class="rounded-lg border border-crimson/40 bg-white px-2.5 py-1.5 text-xs font-semibold text-crimson">Clear 2B</button>
+        </div>
+        <label class="card flex cursor-pointer items-center justify-center gap-3 border-2 border-dashed border-navy/40 bg-slate-50 p-5 text-center hover:border-teal hover:bg-teal-light">
+          <span class="text-2xl">🏛️</span>
+          <div class="text-left"><div class="text-xs font-bold text-navy">Upload Portal GSTR-2B (.xlsx)</div><div class="text-[11px] text-slate-600">Extracts GSTIN, Legal Name, Period, B2B & B2B-CDNR automatically</div></div>
+          <input type="file" accept=".xlsx,.xls" class="hidden" onchange="if(this.files[0]) parseGstr2bFile(this.files[0]); this.value='';" />
+        </label>
+        <div class="flex gap-2">
+          <button onclick="b2bSubTab='b2b';renderAll();" class="chip ${b2bSubTab==='b2b'?'active':''} rounded-full border px-3 py-1 text-xs font-semibold">B2B (${c.b2b.length})</button>
+          <button onclick="b2bSubTab='cdnr';renderAll();" class="chip ${b2bSubTab==='cdnr'?'active':''} rounded-full border px-3 py-1 text-xs font-semibold">B2B-CDNR (${c.cdnr.length})</button>
+        </div>
+        <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-xs">
+          <thead class="border-b bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Supplier</th><th class="px-3 py-2">Inv / Note</th><th class="px-3 py-2">GSTIN</th><th class="px-3 py-2">Period</th><th class="px-3 py-2 text-right">Taxable</th><th class="px-3 py-2 text-right">IGST</th><th class="px-3 py-2 text-right">CGST</th><th class="px-3 py-2 text-right">SGST</th>${b2bSubTab==='b2b'?'<th class="px-3 py-2 text-center">4(B)(1)?</th>':''}</tr></thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">${rows.length ? rows.map((r,i)=>`<tr><td class="px-3 py-2 whitespace-nowrap">${r.d}</td><td class="px-3 py-2 font-medium">${r.p}</td><td class="px-3 py-2">${r.inv}</td><td class="px-3 py-2 text-[10px]">${r.g}</td><td class="px-3 py-2">${r.per||''}</td><td class="px-3 py-2 text-right">${fmt(r.tx)}</td><td class="px-3 py-2 text-right">${fmt(r.ig)}</td><td class="px-3 py-2 text-right">${fmt(r.cg)}</td><td class="px-3 py-2 text-right">${fmt(r.sg)}</td>${b2bSubTab==='b2b'?`<td class="px-3 py-2 text-center"><button onclick="toggle2bBlock(${i})" class="rounded px-2 py-0.5 text-[10px] font-bold ${(r.blocked||isKeywordBlocked(c,r.p))?'bg-amber text-white':'bg-slate-100 text-slate-600'}">${(r.blocked||isKeywordBlocked(c,r.p))?'Blocked':'Allow'}</button></td>`:''}</tr>`).join('') : `<tr><td colspan="10" class="p-6 text-center text-slate-400">No GSTR-2B rows loaded.</td></tr>`}</tbody>
+        </table></div></div>`;
+    }
+
+    function renderRcmTab(c) {
+      document.getElementById('tab-rcm').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 class="text-lg font-bold text-navy">RCM Ledger — Table 3.1(d) & 4(A)(3)</h2><p class="text-xs text-slate-500">Upload Tally RCM export or add Rent/GTA/Legal/Security entries with printable Self-Invoice u/s 31(3)(f).</p></div>
+          <div class="flex gap-1.5"><button onclick="dlTemplate('rcm')" class="rounded border bg-white px-2.5 py-1.5 text-xs font-semibold">Template</button><button onclick="clearReg('rcm')" class="rounded border border-crimson/40 bg-white px-2.5 py-1.5 text-xs font-semibold text-crimson">Clear</button></div>
+        </div>
+        <label class="card flex cursor-pointer items-center justify-center gap-3 border-2 border-dashed border-plum/50 bg-plum-light/40 p-4 text-center hover:border-plum">
+          <span class="text-2xl">🔄</span><div class="text-left"><div class="text-xs font-bold text-navy">Upload RCM Ledger (.xlsx / .csv)</div><div class="text-[11px] text-slate-600">Smart Column Mapper preview</div></div>
+          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="if(this.files[0]) openMapperForFile(this.files[0],'rcm'); this.value='';" />
+        </label>
+        <div class="card p-3">
+          <form onsubmit="addRcmEntry(event)" class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-7">
+            <input name="d" type="date" class="rounded border px-2 py-1" required />
+            <input name="p" placeholder="Party Name" class="rounded border px-2 py-1" required />
+            <select name="cat" class="rounded border px-2 py-1"><option>Rent</option><option>GTA / Freight</option><option>Legal / Advocate</option><option>Security</option><option>Director Fees</option><option>Other RCM</option></select>
+            <input name="g" placeholder="GSTIN (blank=Unreg)" class="rounded border px-2 py-1" />
+            <input name="tx" type="number" step="0.01" placeholder="Taxable ₹" class="rounded border px-2 py-1" required />
+            <select name="rate" class="rounded border px-2 py-1"><option value="18">18%</option><option value="5">5%</option><option value="12">12%</option></select>
+            <button type="submit" class="rounded bg-plum px-2.5 py-1 font-bold text-white">+ Add RCM</button>
+          </form>
+        </div>
+        <div class="card overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-xs">
+          <thead class="border-b bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Party & GSTIN</th><th class="px-3 py-2">Category</th><th class="px-3 py-2 text-right">Taxable</th><th class="px-3 py-2 text-right">IGST</th><th class="px-3 py-2 text-right">CGST</th><th class="px-3 py-2 text-right">SGST</th><th class="px-3 py-2 text-center">ITC?</th><th class="px-3 py-2 text-center">Self-Inv</th><th class="px-3 py-2 text-center">Del</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">${c.rcm.length ? c.rcm.map((r,i)=>`<tr><td class="px-3 py-2">${r.d}</td><td class="px-3 py-2"><div class="font-medium">${r.p}</div><div class="text-[10px] text-slate-500">${r.g||'Unregistered'}</div></td><td class="px-3 py-2"><span class="rounded bg-plum-light px-2 py-0.5 text-[10px] font-semibold text-plum">${r.cat}</span></td><td class="px-3 py-2 text-right">${fmt(r.tx)}</td><td class="px-3 py-2 text-right">${fmt(r.ig)}</td><td class="px-3 py-2 text-right">${fmt(r.cg)}</td><td class="px-3 py-2 text-right">${fmt(r.sg)}</td><td class="px-3 py-2 text-center"><button onclick="toggleRcmElig(${i})" class="rounded px-2 py-0.5 text-[10px] font-bold ${r.elig?'bg-sage-light text-sage':'bg-crimson-light text-crimson'}">${r.elig?'Yes':'No'}</button></td><td class="px-3 py-2 text-center">${!r.g?`<button onclick="openSelfInvoice(${i})" class="rounded bg-amber-light px-2 py-0.5 text-[10px] font-bold text-amber">Print</button>`:'<span class="text-sage text-[10px] font-semibold">Reg.</span>'}</td><td class="px-3 py-2 text-center"><button onclick="delRegRow('rcm',${i})" class="text-crimson">✕</button></td></tr>`).join('') : `<tr><td colspan="10" class="p-6 text-center text-slate-400">No RCM entries.</td></tr>`}</tbody>
+        </table></div></div>`;
+    }
+
+    function renderBlockedTab(c, t) {
+      const autoBlk = c.b2b.filter(b => !b.rcm && (b.blocked || isKeywordBlocked(c, b.p)));
+      document.getElementById('tab-blocked').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 class="text-lg font-bold text-navy">Blocked ITC, CSR — 4(B)(1) & Prior Pending Tracker</h2><p class="text-xs text-slate-500">Auto-keywords: <strong>${c.autoBlockKeywords||'None'}</strong> • Total 4(B)(1): <strong>${fmt(t.revTot)}</strong></p></div>
+        </div>
+        <div class="card p-3">
+          <form onsubmit="addBlockedEntry(event)" class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 lg:grid-cols-7">
+            <select name="cat" class="rounded border px-2 py-1 lg:col-span-2"><option>CSR (Sec 17(5)(fa))</option><option>Share Brokerage (Sec 16(1)/17(2))</option><option>Sec 17(5) Blocked Credit</option><option>Rule 42/43 Common Reversal</option></select>
+            <input name="p" placeholder="Vendor Name" class="rounded border px-2 py-1" required />
+            <input name="inv" placeholder="Inv #" class="rounded border px-2 py-1" required />
+            <input name="ig" type="number" step="0.01" placeholder="IGST ₹" class="rounded border px-2 py-1" />
+            <input name="cg" type="number" step="0.01" placeholder="CGST ₹ (=SGST)" class="rounded border px-2 py-1" />
+            <button type="submit" class="rounded bg-navy px-2.5 py-1 font-bold text-white">+ Add 4(B)(1)</button>
+          </form>
+        </div>
+        <div class="card overflow-hidden"><div class="bg-slate-50 px-4 py-2 text-xs font-bold text-navy border-b">Auto-Flagged from GSTR-2B (${autoBlk.length}) & Manual Blocked Entries (${c.blocked.length})</div><div class="overflow-x-auto"><table class="w-full text-xs">
+          <thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Source</th><th class="px-3 py-2">Vendor & Inv</th><th class="px-3 py-2">Category</th><th class="px-3 py-2 text-right">IGST</th><th class="px-3 py-2 text-right">CGST</th><th class="px-3 py-2 text-right">SGST</th><th class="px-3 py-2 text-right">Total</th><th class="px-3 py-2"></th></tr></thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            ${autoBlk.map(r=>`<tr><td class="px-3 py-2 text-[10px] text-teal font-semibold">Auto 2B</td><td class="px-3 py-2">${r.p} (${r.inv})</td><td class="px-3 py-2">Auto-Keyword / Blocked</td><td class="px-3 py-2 text-right">${fmt(r.ig)}</td><td class="px-3 py-2 text-right">${fmt(r.cg)}</td><td class="px-3 py-2 text-right">${fmt(r.sg)}</td><td class="px-3 py-2 text-right font-semibold text-crimson">${fmt(num(r.ig)+num(r.cg)+num(r.sg))}</td><td></td></tr>`).join('')}
+            ${c.blocked.map((r,i)=>`<tr><td class="px-3 py-2 text-[10px] text-amber font-semibold">Manual</td><td class="px-3 py-2">${r.p} (${r.inv})</td><td class="px-3 py-2">${r.cat}</td><td class="px-3 py-2 text-right">${fmt(r.ig)}</td><td class="px-3 py-2 text-right">${fmt(r.cg)}</td><td class="px-3 py-2 text-right">${fmt(r.sg)}</td><td class="px-3 py-2 text-right font-semibold text-crimson">${fmt(num(r.ig)+num(r.cg)+num(r.sg))}</td><td class="px-3 py-2 text-center"><button onclick="delRegRow('blocked',${i})" class="text-crimson">✕</button></td></tr>`).join('')}
+          </tbody>
+        </table></div></div>
+        <div class="card overflow-hidden"><div class="bg-amber-light/60 px-4 py-2 text-xs font-bold text-amber border-b">Prior Pending Bills Tracker (${c.priorPending.length} bills)</div><div class="overflow-x-auto"><table class="w-full text-xs">
+          <thead class="border-b bg-white text-left text-[10px] font-semibold uppercase text-slate-500"><tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Vendor & Inv</th><th class="px-3 py-2">GSTIN</th><th class="px-3 py-2 text-right">Taxable</th><th class="px-3 py-2 text-right">Tax</th><th class="px-3 py-2">Note</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">${c.priorPending.length ? c.priorPending.map(p=>`<tr><td class="px-3 py-2">${p.d}</td><td class="px-3 py-2">${p.p} (#${p.inv})</td><td class="px-3 py-2 text-[10px]">${p.g}</td><td class="px-3 py-2 text-right">${fmt(p.tx)}</td><td class="px-3 py-2 text-right font-semibold text-amber">${fmt(num(p.ig)+num(p.cg)+num(p.sg))}</td><td class="px-3 py-2">${p.note||''}</td></tr>`).join('') : `<tr><td colspan="6" class="p-4 text-center text-slate-400">No prior pending bills.</td></tr>`}</tbody>
+        </table></div></div>`;
+    }
+
+    function renderLaws() {
+      const q = (document.getElementById('law-search').value||'').toLowerCase();
+      const rows = GST_LAWS.filter(l => !q || `${l.ref} ${l.cat} ${l.sum} ${l.map}`.toLowerCase().includes(q));
+      document.getElementById('law-tbody').innerHTML = rows.map(l => `<tr><td class="px-3 py-2 font-semibold text-navy whitespace-nowrap">${l.ref}</td><td class="px-3 py-2"><span class="rounded bg-slate-100 px-2 py-0.5 text-[10px]">${l.cat}</span></td><td class="px-3 py-2">${l.sum}</td><td class="px-3 py-2 text-teal font-medium">${l.map}</td><td class="px-3 py-2 text-[10px] text-slate-500">${l.src}</td></tr>`).join('');
+    }
+
+    function renderChecklist(c, t, diff88c) {
+      const items = [
+        ['1','Valid GSTIN & Client Setup', c.gstin ? (isValidGstin(c.gstin)?'Valid 15-char':'Check format') : 'Missing GSTIN', isValidGstin(c.gstin)?'PASS':'ACTION'],
+        ['2','Rule 88C (GSTR-1 vs 3B)', `Diff: ${fmt(diff88c)}`, Math.abs(diff88c)<1?'PASS':'ACTION'],
+        ['3','GSTR-2B Uploaded', `${c.b2b.length} B2B, ${c.cdnr.length} CDNR`, c.b2b.length?'PASS':'REVIEW'],
+        ['4','Rule 88D (3B ITC ≤ 2B)', c.claimMode==='C'?'Exceeds GSTR-2B!':'Compliant', c.claimMode==='C'?'ACTION':'PASS'],
+        ['5','Missing in GSTR-2B Follow-Up', `${t.recon.bk.missing.cnt} bills`, t.recon.bk.missing.cnt?'FOLLOW UP':'PASS'],
+        ['6','Sister-State GSTIN Mismatch', `${t.recon.bk.mismatch.cnt} bills`, t.recon.bk.mismatch.cnt?'ACTION':'PASS'],
+        ['7','Blocked / Broker / CSR (4B1)', `${fmt(t.revTot)} reversed`, 'PASS'],
+        ['8','RCM Cash Payment (3.1d)', `${fmt(t.rcmPayTot)}`, 'REVIEW'],
+        ['9','Self-Invoices u/s 31(3)(f)', `${c.rcm.filter(r=>!r.g).length} unreg. vendors`, c.rcm.filter(r=>!r.g).length?'ACTION':'PASS'],
+        ['10','Opening Credit Ledger Confirmed', `IGST ${fmt(c.opening.ig)}`, 'REVIEW'],
+        ['11','Prior Pending Bills Tracker', `${c.priorPending.length} open bills`, c.priorPending.length?'FOLLOW UP':'PASS'],
+        ['12','CA Review & PMT-06 Challan', `${fmt(t.cashTot)} (Sec 170: ₹${fmtInt(t.sec170)})`, 'REVIEW']
+      ];
+      const cls = { PASS:'bg-sage-light text-sage', ACTION:'bg-crimson-light text-crimson', REVIEW:'bg-amber-light text-amber', 'FOLLOW UP':'bg-teal-light text-teal' };
+      document.getElementById('checklist-tbody').innerHTML = items.map(i => `<tr><td class="px-4 py-2 text-slate-500 font-semibold">${i[0]}</td><td class="px-4 py-2 font-semibold text-navy">${i[1]}</td><td class="px-4 py-2 text-slate-600">${i[2]}</td><td class="px-4 py-2"><span class="rounded px-2 py-0.5 text-[10px] font-bold ${cls[i[3]]}">${i[3]}</span></td></tr>`).join('');
+    }
+
+    function renderCharts(c, t) {
+      Object.values(charts).forEach(ch => ch && ch.destroy());
+      const stMap = {};
+      c.sales.forEach(r => { const k=r.st||stateOf(r.g); stMap[k]=stMap[k]||{s:0,p:0}; stMap[k].s=r2(stMap[k].s+num(r.tx)); });
+      c.purchase.forEach(r => { const k=r.st||stateOf(r.g); stMap[k]=stMap[k]||{s:0,p:0}; stMap[k].p=r2(stMap[k].p+num(r.tx)); });
+      const stKeys = Object.keys(stMap);
+      charts.state = new Chart(document.getElementById('chart-state'), {
+        type:'bar', data:{ labels:stKeys.length?stKeys:['—'], datasets:[{label:'Sales',data:stKeys.map(k=>stMap[k].s),backgroundColor:'#16324F',borderRadius:4},{label:'Purchases',data:stKeys.map(k=>stMap[k].p),backgroundColor:'#2B6E75',borderRadius:4}] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom'}}, scales:{y:{ticks:{callback:v=>'₹'+(v/100000).toFixed(0)+'L'}}} }
+      });
+      const b = t.recon.bk;
+      charts.recon = new Chart(document.getElementById('chart-recon'), {
+        type:'bar', data:{ labels:['Mismatch','Missing 2B','Prior 2B','Unbooked','Blocked'], datasets:[{data:[b.mismatch.ig+b.mismatch.cg+b.mismatch.sg, b.missing.ig+b.missing.cg+b.missing.sg, b.prior.ig+b.prior.cg+b.prior.sg, b.unbooked.ig+b.unbooked.cg+b.unbooked.sg, b.blocked.ig+b.blocked.cg+b.blocked.sg], backgroundColor:['#B87D28','#A83E3E','#6E4E74','#2B6E75','#16324F'], borderRadius:4}] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+      });
+      charts.scen = new Chart(document.getElementById('chart-scenarios'), {
+        type:'bar', data:{ labels:['Mode A','No Rent','Mode B','Mode C','Mode D'], datasets:[{data:[calcTax(c,'A',true).cashTot,calcTax(c,'A',false).cashTot,calcTax(c,'B',true).cashTot,calcTax(c,'C',true).cashTot,calcTax(c,'D',true).cashTot], backgroundColor:['#3E7A5D','#6E4E74','#2B6E75','#A83E3E','#B87D28'], borderRadius:4}] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{ticks:{callback:v=>'₹'+(v/100000).toFixed(1)+'L'}}} }
+      });
+      const rcmCats = {};
+      c.rcm.forEach(r => rcmCats[r.cat] = r2((rcmCats[r.cat]||0)+num(r.ig)+num(r.cg)+num(r.sg)));
+      charts.rcm = new Chart(document.getElementById('chart-rcm'), {
+        type:'doughnut', data:{ labels:Object.keys(rcmCats).length?Object.keys(rcmCats):['None'], datasets:[{data:Object.keys(rcmCats).length?Object.values(rcmCats):[1], backgroundColor:['#6E4E74','#2B6E75','#B87D28','#16324F']}] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom'}} }
+      });
+    }
+
+    // =========================================================================
+    // SMART COLUMN MAPPER & GSTR-2B PARSER
+    // =========================================================================
+    function parseDateISO(v) {
+      if (!v) return '';
+      if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0,10);
+      if (typeof v==='number' && v>25000 && v<80000) return new Date(Math.round((v-25569)*86400*1000)).toISOString().slice(0,10);
+      const s = String(v).trim();
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : s.slice(0,10);
+    }
+
+    function openMapperForFile(file, kind) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, defval:'' });
+          let hr = 0;
+          for (let i=0;i<Math.min(25,rows.length);i++) {
+            const j = (rows[i]||[]).join(' ').toLowerCase();
+            if (['particular','party','voucher','invoice','gstin','taxable'].some(k=>j.includes(k))) { hr=i; break; }
+          }
+          const hdrs = (rows[hr]||[]).map((h,idx)=>String(h||`Col ${idx+1}`).trim());
+          const find = pats => hdrs.findIndex(h => pats.some(p => h.toLowerCase().includes(p)));
+          mapperCtx = { kind, fileName:file.name, hdrs, dataRows:rows.slice(hr+1), map:{
+            d:find(['date']), p:find(['particular','party','supplier','customer']), inv:find(['voucher no','vch no','invoice no','bill no']),
+            g:find(['gstin','uin']), tx:find(['value','taxable']), ig:find(['igst','integrated']), cg:find(['cgst','central']), sg:find(['sgst','state']), cs:find(['cess'])
+          }};
+          document.getElementById('mm-title').textContent = `Column Mapper — ${file.name} (${kind.toUpperCase()})`;
+          const opts = (sel) => `<option value="-1">(Skip)</option>` + hdrs.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>${h}</option>`).join('');
+          document.getElementById('mm-controls').innerHTML = Object.entries({d:'Date',p:'Party',inv:'Inv/Vch #',g:'GSTIN',tx:'Taxable/Value',ig:'IGST',cg:'CGST',sg:'SGST',cs:'Cess'})
+            .map(([k,lbl]) => `<div><label class="font-semibold text-slate-600">${lbl}</label><select onchange="mapperCtx.map.${k}=Number(this.value);renderMapperPreview();" class="mt-0.5 w-full rounded border px-1.5 py-1">${opts(mapperCtx.map[k])}</select></div>`).join('');
+          renderMapperPreview();
+          document.getElementById('modal-mapper').classList.remove('hidden');
+          document.getElementById('modal-mapper').classList.add('flex');
+        } catch(err) { toast('Failed to parse file: ' + err.message); }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderMapperPreview() {
+      const m = mapperCtx.map;
+      const sample = mapperCtx.dataRows.filter(r => m.p>=0 && r[m.p] && !/total/i.test(String(r[m.p]))).slice(0,5);
+      document.getElementById('mm-preview').innerHTML = `<table class="w-full"><thead class="bg-slate-50 text-left text-[10px] uppercase"><tr><th class="px-2 py-1.5">Date</th><th class="px-2 py-1.5">Party</th><th class="px-2 py-1.5">Inv</th><th class="px-2 py-1.5">GSTIN</th><th class="px-2 py-1.5 text-right">Taxable</th><th class="px-2 py-1.5 text-right">IGST</th><th class="px-2 py-1.5 text-right">CGST</th><th class="px-2 py-1.5 text-right">SGST</th></tr></thead><tbody class="divide-y tabular-nums">` +
+        sample.map(r=>`<tr><td class="px-2 py-1">${m.d>=0?parseDateISO(r[m.d]):''}</td><td class="px-2 py-1">${m.p>=0?r[m.p]:''}</td><td class="px-2 py-1">${m.inv>=0?r[m.inv]:''}</td><td class="px-2 py-1">${m.g>=0?r[m.g]:''}</td><td class="px-2 py-1 text-right">${m.tx>=0?fmt(num(r[m.tx])):'—'}</td><td class="px-2 py-1 text-right">${m.ig>=0?fmt(num(r[m.ig])):'—'}</td><td class="px-2 py-1 text-right">${m.cg>=0?fmt(num(r[m.cg])):'—'}</td><td class="px-2 py-1 text-right">${m.sg>=0?fmt(num(r[m.sg])):'—'}</td></tr>`).join('') + `</tbody></table>`;
+    }
+
+    function confirmMappedImport() {
+      const m = mapperCtx.map, k = mapperCtx.kind, c = activeClient();
+      const mode = document.querySelector('input[name="mm-mode"]:checked').value;
+      const out = [];
+      mapperCtx.dataRows.forEach((r, idx) => {
+        const p = m.p>=0 ? String(r[m.p]||'').trim() : '';
+        if (!p || /^(grand total|total)$/i.test(p)) return;
+        const tx = m.tx>=0 ? r2(num(r[m.tx])) : 0;
+        const ig = m.ig>=0 ? r2(num(r[m.ig])) : 0, cg = m.cg>=0 ? r2(num(r[m.cg])) : 0, sg = m.sg>=0 ? r2(num(r[m.sg])) : 0, cs = m.cs>=0 ? r2(num(r[m.cs])) : 0;
+        if (!tx && !ig && !cg && !sg) return;
+        const g = m.g>=0 ? String(r[m.g]||'').trim().toUpperCase() : '';
+        const inv = m.inv>=0 ? String(r[m.inv]||('ROW-'+idx)).trim() : ('ROW-'+idx);
+        const obj = { d:m.d>=0?parseDateISO(r[m.d]):'', p, inv, g, st:stateOf(g), tx, ig, cg, sg, cs };
+        if (k==='dn') obj.cat = 'Purchase Return DN';
+        if (k==='rcm') { obj.id=Date.now()+idx; obj.cat='Rent'; obj.rate=tx?Math.round((ig+cg+sg)/tx*100):18; obj.elig=true; }
+        out.push(obj);
+      });
+      c[k] = mode==='append' ? c[k].concat(out) : out;
+      closeModal('modal-mapper'); persist(); renderAll();
+      toast(`Imported ${out.length} rows into ${k.toUpperCase()}!`);
+    }
+
+    function parseGstr2bFile(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array', cellDates:true });
+          const c = activeClient();
+          if (wb.SheetNames.includes('Read me')) {
+            XLSX.utils.sheet_to_json(wb.Sheets['Read me'], { header:1, defval:'' }).forEach(r => {
+              const k = String(r[0]||r[1]||'').toLowerCase(), v = String(r[1]||r[2]||'').trim();
+              if (k.includes('legal name') && v) c.legalName = v;
+              if (k.includes('gstin') && v.length>=15) c.gstin = v;
+              if (k.includes('financial year') && v) c.fy = v;
+              if (k.includes('tax period') && v) c.period = v;
+              if (k.includes('date of generation') && v) c.gstr2bDate = v;
+            });
+          }
+          const grab = (sh, isCdnr) => {
+            if (!wb.SheetNames.includes(sh)) return [];
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header:1, defval:'' });
+            let hr = rows.findIndex(r => r.join(' ').toLowerCase().includes('gstin of supplier'));
+            if (hr < 0) return [];
+            const hdrs = rows[hr].map((x,i) => (String(x||'')+' '+String((rows[hr+1]||[])[i]||'')).toLowerCase());
+            const f = p => hdrs.findIndex(h => p.some(q=>h.includes(q)));
+            const cg=f(['gstin']), cn=f(['trade/legal','legal name']), ci=f([isCdnr?'note number':'invoice number']), cd=f([isCdnr?'note date':'invoice date']);
+            const cr=f(['reverse charge']), cp=f(['period']), ct=f(['taxable']), cI=f(['integrated']), cC=f(['central']), cS=f(['state/ut','state tax']), cCs=f(['cess']);
+            const res = [];
+            for (let i=hr+2;i<rows.length;i++) {
+              const r = rows[i], g = String(r[cg]||'').trim().toUpperCase(), inv = String(r[ci]||'').trim();
+              if (!g || !inv) continue;
+              res.push({ g, p:String(r[cn]||'').trim(), inv, d:parseDateISO(r[cd]), per:cp>=0?String(r[cp]||c.period).trim():c.period, rcm:cr>=0&&/^y/i.test(String(r[cr]||'')), tx:r2(num(r[ct])), ig:r2(num(r[cI])), cg:r2(num(r[cC])), sg:r2(num(r[cS])), cs:cCs>=0?r2(num(r[cCs])):0, blocked:false });
+            }
+            return res;
+          };
+          c.b2b = grab('B2B', false);
+          c.cdnr = grab('B2B-CDNR', true);
+          persist(); renderAll();
+          toast(`Loaded GSTR-2B: ${c.b2b.length} B2B, ${c.cdnr.length} CDNR rows!`);
+        } catch(err) { toast('Invalid GSTR-2B file: ' + err.message); }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // CLIENT MANAGEMENT, ACTIONS & EXPORTS
+    // =========================================================================
+    function switchClient(id) { app.activeId = id; persist(); renderAll(); toast('Switched client: ' + activeClient().legalName); }
+    function openNewClientModal() {
+      modalMode = 'new';
+      document.getElementById('mc-title').textContent = 'Create New Client (Blank)';
+      ['mc-legal','mc-trade','mc-gstin','mc-arn'].forEach(i=>document.getElementById(i).value='');
+      document.getElementById('mc-fy').value='2026-27'; document.getElementById('mc-period').value="Dec'26";
+      document.getElementById('mc-kw').value='MSBE, SHARE BROKER, CSR';
+      ['mc-oig','mc-ocg','mc-osg','mc-ocs'].forEach(i=>document.getElementById(i).value=0);
+      document.getElementById('modal-client').classList.remove('hidden'); document.getElementById('modal-client').classList.add('flex');
+    }
+    function openClientSetupModal() {
+      modalMode = 'edit';
+      const c = activeClient();
+      document.getElementById('mc-title').textContent = 'Client Profile Setup';
+      document.getElementById('mc-legal').value=c.legalName; document.getElementById('mc-trade').value=c.tradeName||'';
+      document.getElementById('mc-gstin').value=c.gstin||''; document.getElementById('mc-fy').value=c.fy||'2026-27';
+      document.getElementById('mc-period').value=c.period||''; document.getElementById('mc-freq').value=c.freq||'Monthly';
+      document.getElementById('mc-arn').value=c.gstr1Arn||''; document.getElementById('mc-kw').value=c.autoBlockKeywords||'';
+      document.getElementById('mc-oig').value=c.opening.ig; document.getElementById('mc-ocg').value=c.opening.cg;
+      document.getElementById('mc-osg').value=c.opening.sg; document.getElementById('mc-ocs').value=c.opening.cs;
+      document.getElementById('modal-client').classList.remove('hidden'); document.getElementById('modal-client').classList.add('flex');
+    }
+    function saveClientModal() {
+      const name = document.getElementById('mc-legal').value.trim();
+      if (!name) { toast('Legal Name is required'); return; }
+      const gstin = document.getElementById('mc-gstin').value.trim().toUpperCase();
+      const target = modalMode==='new' ? createBlankClient(name, gstin, document.getElementById('mc-fy').value, document.getElementById('mc-period').value, document.getElementById('mc-freq').value) : activeClient();
+      target.legalName=name; target.tradeName=document.getElementById('mc-trade').value.trim()||name; target.gstin=gstin;
+      target.fy=document.getElementById('mc-fy').value.trim(); target.period=document.getElementById('mc-period').value.trim();
+      target.freq=document.getElementById('mc-freq').value; target.gstr1Arn=document.getElementById('mc-arn').value.trim();
+      target.autoBlockKeywords=document.getElementById('mc-kw').value.trim();
+      target.opening={ ig:num(document.getElementById('mc-oig').value), cg:num(document.getElementById('mc-ocg').value), sg:num(document.getElementById('mc-osg').value), cs:num(document.getElementById('mc-ocs').value) };
+      if (modalMode==='new') { app.clients.push(target); app.activeId = target.id; }
+      closeModal('modal-client'); persist(); renderAll(); toast('Client saved!');
+    }
+    function cloneActiveClient() {
+      const copy = JSON.parse(JSON.stringify(activeClient()));
+      copy.id = 'cl-'+Date.now(); copy.legalName += ' (Copy)';
+      app.clients.push(copy); app.activeId = copy.id;
+      closeModal('modal-client'); persist(); renderAll(); toast('Client cloned!');
+    }
+    function deleteActiveClient() {
+      if (app.clients.length <= 1) { toast('Cannot delete the only client.'); return; }
+      app.clients = app.clients.filter(x => x.id !== app.activeId);
+      app.activeId = app.clients[0].id;
+      closeModal('modal-client'); persist(); renderAll(); toast('Client deleted.');
+    }
+    function exportAllClientsJSON() {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(app,null,2)],{type:'application/json'}));
+      a.download = 'MultiClient_GST_Studio_Backup.json'; a.click(); toast('JSON Backup downloaded!');
+    }
+    function importAllClientsJSON(file) {
+      if (!file) return;
+      const r = new FileReader(); r.onload = e => { try { const d = JSON.parse(e.target.result); if (d.clients?.length) { app=d; persist(); renderAll(); toast('Backup restored!'); } } catch(err) { toast('Invalid JSON'); } }; r.readAsText(file);
+    }
+
+    function onControlChange() { const c=activeClient(); c.claimMode=document.getElementById('claim-mode').value; c.allowRentRcm=document.getElementById('toggle-rent-rcm').checked; persist(); renderAll(); }
+    function onOpeningChange() { const c=activeClient(); c.opening={ig:num(document.getElementById('dash-open-ig').value),cg:num(document.getElementById('dash-open-cg').value),sg:num(document.getElementById('dash-open-sg').value),cs:num(document.getElementById('dash-open-cs').value)}; persist(); renderAll(); }
+    function saveG1Inputs() { const c=activeClient(); c.gstr1={t4aTx:num(document.getElementById('g1-4a-tx').value),t4aIg:num(document.getElementById('g1-4a-ig').value),b2cTax:num(document.getElementById('g1-b2c-tax').value),t9bTx:num(document.getElementById('g1-9b-tx').value),t9bIg:num(document.getElementById('g1-9b-ig').value),t13:num(document.getElementById('g1-t13').value)}; persist(); renderAll(); }
+    function syncGstr1FromBooks() { const c=activeClient(), t=calcTax(c); c.gstr1.t4aTx=r2(c.sales.reduce((s,r)=>s+num(r.tx),0)); c.gstr1.t4aIg=r2(c.sales.reduce((s,r)=>s+num(r.ig),0)); c.gstr1.t9bTx=r2(t.outTx-c.gstr1.t4aTx); c.gstr1.t9bIg=r2(t.outIg-c.gstr1.t4aIg); persist(); renderAll(); toast('GSTR-1 synced from books!'); }
+
+    function addManualRow(e, k) {
+      e.preventDefault(); const f=new FormData(e.target), c=activeClient();
+      const row = { d:f.get('d'), p:f.get('p'), inv:f.get('inv'), g:String(f.get('g')||'').toUpperCase(), st:stateOf(f.get('g')), tx:num(f.get('tx')), ig:num(f.get('ig')), cg:0, sg:0, cs:0 };
+      if (k==='dn') row.cat = f.get('cat');
+      c[k].unshift(row); persist(); renderAll(); toast('Row added!');
+    }
+    function addRcmEntry(e) {
+      e.preventDefault(); const f=new FormData(e.target), c=activeClient(), tx=num(f.get('tx')), rate=num(f.get('rate')), g=String(f.get('g')||'').toUpperCase();
+      const tot=r2(tx*rate/100), inter=g && c.gstin && g.slice(0,2)!==c.gstin.slice(0,2);
+      c.rcm.unshift({ id:Date.now(), d:f.get('d'), vch:'MAN', p:f.get('p'), cat:f.get('cat'), g, tx, rate, ig:inter?tot:0, cg:inter?0:r2(tot/2), sg:inter?0:r2(tot/2), cs:0, elig:true });
+      persist(); renderAll(); toast('RCM entry added!');
+    }
+    function addBlockedEntry(e) {
+      e.preventDefault(); const f=new FormData(e.target), cg=num(f.get('cg'));
+      activeClient().blocked.unshift({ cat:f.get('cat'), p:f.get('p'), inv:f.get('inv'), ig:num(f.get('ig')), cg, sg:cg, cs:0 });
+      persist(); renderAll(); toast('Added to 4(B)(1)!');
+    }
+    function toggle2bBlock(i) { const r=activeClient().b2b[i]; r.blocked=!r.blocked; persist(); renderAll(); }
+    function toggleRcmElig(i) { const r=activeClient().rcm[i]; r.elig=!r.elig; persist(); renderAll(); }
+    function delRegRow(k, i) { activeClient()[k].splice(i,1); persist(); renderAll(); }
+    function clearReg(k) { const c=activeClient(); if(k==='gstr2b'){c.b2b=[];c.cdnr=[];} else c[k]=[]; persist(); renderAll(); toast('Cleared '+k.toUpperCase()); }
+
+    function openSelfInvoice(i) {
+      const c=activeClient(), r=c.rcm[i];
+      document.getElementById('selfinv-content').innerHTML = `
+        <div class="text-center border-b pb-2"><div class="text-base font-bold text-navy">SELF-INVOICE (CGST Act Sec 31(3)(f))</div><div class="text-[11px] text-slate-500">Tax Payable on Reverse Charge Basis</div></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><div class="font-bold text-slate-600">Recipient (Self)</div><div class="font-bold">${c.legalName}</div><div>GSTIN: ${c.gstin||'—'}</div></div>
+          <div class="text-right"><div class="font-bold text-slate-600">Unregistered Supplier</div><div class="font-bold">${r.p}</div><div>Date: ${r.d} • Vch: ${r.vch}</div></div>
+        </div>
+        <table class="w-full border text-xs"><thead class="bg-slate-50"><tr><th class="border p-2 text-left">Description</th><th class="border p-2 text-right">Taxable</th><th class="border p-2 text-right">IGST</th><th class="border p-2 text-right">CGST</th><th class="border p-2 text-right">SGST</th></tr></thead>
+        <tbody><tr><td class="border p-2">${r.cat} (${r.rate}% RCM)</td><td class="border p-2 text-right">${fmt(r.tx)}</td><td class="border p-2 text-right">${fmt(r.ig)}</td><td class="border p-2 text-right">${fmt(r.cg)}</td><td class="border p-2 text-right">${fmt(r.sg)}</td></tr></tbody></table>
+        <div class="text-right font-bold text-sm">Total Tax Payable in Cash: ${fmt(num(r.ig)+num(r.cg)+num(r.sg))}</div>`;
+      document.getElementById('modal-selfinv').classList.remove('hidden'); document.getElementById('modal-selfinv').classList.add('flex');
+    }
+
+    function dlTemplate(k) {
+      const wb = XLSX.utils.book_new();
+      const rows = k==='rcm' ? [['Date','Party','Category','GSTIN','Taxable','Rate','IGST','CGST','SGST']] : [['Date','Particulars','Voucher No','GSTIN','Value','IGST','CGST','SGST','Cess']];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), k.toUpperCase());
+      XLSX.writeFile(wb, `Template_${k.toUpperCase()}.xlsx`);
+    }
+
+    function exportFullWorkbook() {
+      const c=activeClient(), t=calcTax(c), wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['Client', c.legalName], ['GSTIN', c.gstin], ['Period', c.period], [],
+        ['Table','Taxable','IGST','CGST','SGST','Cess','Total'],
+        ['3.1(a) Outward', t.outTx, t.outIg, t.outCg, t.outSg, t.outCs, t.outTot],
+        ['3.1(d) RCM', t.rcmPayTx, t.rcmPayIg, t.rcmPayCg, t.rcmPaySg, t.rcmPayCs, t.rcmPayTot],
+        ['4(A)(3) RCM ITC','',t.rcmItcIg,t.rcmItcCg,t.rcmItcSg,t.rcmItcCs,t.rcmItcTot],
+        ['4(A)(5) Net ITC','',t.a5Ig,t.a5Cg,t.a5Sg,t.a5Cs,r2(t.a5Ig+t.a5Cg+t.a5Sg+t.a5Cs)],
+        ['4(B)(1) Reversals','',-t.revIg,-t.revCg,-t.revSg,-t.revCs,-t.revTot],
+        ['4(C) Net ITC','',t.cIg,t.cCg,t.cSg,t.cCs,t.cTot],
+        ['PMT-06 Cash','',t.cashIg,t.cashCg,t.cashSg,t.cashCs,t.cashTot]
+      ]), 'GSTR3B_Ready');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(t.recon.rows), 'Reconciliation');
+      if (c.sales.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(c.sales), 'Sales');
+      if (c.purchase.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(c.purchase), 'Purchase');
+      if (c.rcm.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(c.rcm), 'RCM_Ledger');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(GST_LAWS), 'GST_Law');
+      const safe = c.legalName.replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
+      XLSX.writeFile(wb, `${safe}_GSTR3B_${c.period.replace("'","")}.xlsx`);
+      toast('Exported Excel workbook!');
+    }
+
+    function exportReconCSV() {
+      const c=activeClient(), t=calcTax(c);
+      const csv = [['Part','Status','Party','Inv','PR_GSTIN','2B_GSTIN','Taxable','Tax','Note'], ...t.recon.rows.map(r=>[r.part,r.status,`"${r.p}"`,r.inv,r.gPr,r.g2b,r.tx,r.tax,`"${r.note}"`])].map(x=>x.join(',')).join('\n');
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='Recon_Report.csv'; a.click();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.add('hidden'));
+      document.getElementById('tab-'+tab).classList.remove('hidden');
+      toggleSidebar(false);
+    }
+    function toggleSidebar(o) { document.getElementById('sidebar').classList.toggle('-translate-x-full',!o); document.getElementById('sidebar-backdrop').classList.toggle('hidden',!o); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+    function toast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.remove('hidden'); t.classList.add('flex'); clearTimeout(window._t); window._t=setTimeout(()=>{t.classList.add('hidden');t.classList.remove('flex');},3000); }
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    window.addEventListener('DOMContentLoaded', () => { loadStore(); renderAll(); });
+  </script>
+</body>
+</html>
